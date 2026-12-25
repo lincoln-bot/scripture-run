@@ -2,7 +2,16 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 const asset = (name) =>
-  readFile(new URL("../public/art/" + name, import.meta.url));
+  readFile(
+    new URL(
+      "../public/" +
+        (/^(David|Samson|Daniel|Jonah|Goliath)\./.test(name)
+          ? "models/"
+          : "art/") +
+        name,
+      import.meta.url,
+    ),
+  );
 for (const name of [
   "David",
   "Goliath",
@@ -14,7 +23,7 @@ for (const name of [
   "Wave",
 ])
   test(
-    name + " contains skinned meshes and six self-contained skeletal clips",
+    name + " contains skinned meshes and self-contained skeletal clips",
     async () => {
       const bytes = await asset(name + ".glb");
       assert.equal(bytes.toString("ascii", 0, 4), "glTF");

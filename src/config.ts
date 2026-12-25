@@ -41,7 +41,7 @@ export const config = {
   shake: 0.095,
   shakeTime: 0.22,
   surgeTime: 0.52,
-  retreatTime: 0.85,
+  retreatTime: 0.5,
   dustLife: 0.33,
   burstLife: 0.27,
   counterTime: 0.19,

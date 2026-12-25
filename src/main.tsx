@@ -15,6 +15,7 @@ import { town, road, coin, obstacle } from "./models";
 import "@fontsource/cinzel/latin-900.css";
 import "@fontsource/barlow-condensed/latin-700.css";
 import "./style.css";
+import { pursuit } from "./pursuit";
 import { Session } from "./session";
 const diagnostics = new URLSearchParams(location.search).get("perf") === "1";
 const useGame = create(() => ({ revision: 0 }));
@@ -108,6 +109,10 @@ function Course({
   preview: boolean;
 }) {
   const { hero, giant } = usePair(runner);
+  const landing = useRef(0),
+    bankAngle = useRef(0);
+  const chaseSide = useRef(-1),
+    chaseX = useRef(0);
   const turn = useRef(0);
   const roll = useRef(0);
   const lastRun = useRef(game.run);
@@ -192,6 +197,8 @@ function Course({
     }
     fx.dust.update(dt, reset);
     fx.sparks.update(dt, reset);
+    const approach = pursuit(phase, remaining, run.shield, game.revives);
+    const crane = Math.max(0, approach);
     const racing = phase !== "menu";
     const crashAge =
       phase === "stumbling"
@@ -212,11 +219,11 @@ function Course({
         (c.fovGain * (run.speed - c.startSpeed)) / (c.maxSpeed - c.startSpeed)
       : 54 + portrait * 10;
     camera.position.z = racing
-      ? c.cameraBack + portrait * c.portraitBack
+      ? c.cameraBack + portrait * c.portraitBack + crane * 0.62
       : 6.65 + portrait * 0.88;
     camera.position.y =
       (racing
-        ? c.cameraHeight + portrait * c.portraitHeight
+        ? c.cameraHeight + portrait * c.portraitHeight + crane * 1.04
         : 3.06 + portrait * 0.68) +
       run.y * 0.1 +
       bob +
@@ -247,7 +254,7 @@ function Course({
         : T.MathUtils.clamp(following, run.x - offset, run.x + offset)) +
       shake * Math.sin(crashAge * 84);
     camera.rotation.set(
-      racing ? -c.pitch : -0.145,
+      racing ? -c.pitch - crane * 0.104 : -0.145,
       0,
       roll.current + shake * 0.14,
     );
@@ -301,17 +308,43 @@ function Course({
     }
     pos.needsUpdate = true;
     motes.frustumCulled = false;
-    hero.body.position.set(run.x, run.y, 0);
+    const dropOnHit =
+      phase === "stumbling"
+        ? c.stumble - remaining
+        : phase === "caught" && game.revives >= c.maxRevives
+          ? c.caught - remaining
+          : active
+            ? 0
+            : 1;
+    hero.body.position.set(
+      run.x,
+      run.y * (1 - T.MathUtils.smoothstep(dropOnHit, 0, 0.19)),
+      0,
+    );
     hero.body.rotation.y = preview
       ? Math.PI + Math.sin(turn.current) * 0.65
       : 0;
     hero.body.scale.setScalar(preview ? (size.height < 550 ? 1.38 : 1.55) : 1);
 
-    hero.body.rotation.z = -(run.lane * c.lane - run.x) * 0.095;
+    if (reset) {
+      landing.current = 0;
+      bankAngle.current = 0;
+    }
+    const direction =
+      run.move > 0 ? Math.sign(run.lane * c.lane - run.from) : 0;
+    bankAngle.current = T.MathUtils.damp(
+      bankAngle.current,
+      active ? -direction * 0.285 : 0,
+      direction ? 24 : 13,
+      dt,
+    );
+    hero.body.rotation.z = bankAngle.current;
+    if (active && run.landings !== landings) landing.current = 0.14;
+    else landing.current = Math.max(0, landing.current - dt);
     const motion =
       phase === "caught" || phase === "gameOver"
         ? "caught"
-        : phase === "stumbling"
+        : phase === "stumbling" || phase === "quiz"
           ? "stumble"
           : !active
             ? "idle"
@@ -319,76 +352,73 @@ function Course({
               ? "slide"
               : run.air >= 0
                 ? "jump"
-                : "run";
-    hero.animate(motion, dt, run.speed);
-    if (phase !== "menu")
-      giant.animate(
-        phase === "caught"
-          ? "caught"
-          : active || phase === "stumbling" || phase === "countdown"
-            ? "run"
-            : "idle",
-        dt,
-        run.speed,
-      );
+                : landing.current > 0
+                  ? "land"
+                  : "run";
+    const pose =
+      motion === "jump"
+        ? run.air
+        : motion === "slide"
+          ? c.slide - run.slide
+          : motion === "land"
+            ? 0.14 - landing.current
+            : undefined;
+    // Synchronize impacts to the state clock, even after a long frame.
+    const impactTime =
+      phase === "caught"
+        ? c.caught - remaining
+        : phase === "stumbling"
+          ? c.stumble - remaining
+          : undefined;
+    if (phase !== "quiz")
+      hero.animate(motion, dt, run.speed, d, impactTime ?? pose);
     shadow.position.set(run.x, 0.037, 0);
     shadow.material.opacity = (low ? 0.35 : 0.17) / (1 + run.y);
-    const stumble = T.MathUtils.smootherstep(
-      c.stumble - remaining,
-      0,
-      c.surgeTime,
-    );
-    const caught = phase === "caught" ? 1 - remaining / c.caught : 0;
-    // The quiz obscures the chase. Retreat during the visible countdown.
-    const approach =
-      phase === "stumbling"
-        ? stumble
-        : phase === "quiz"
-          ? 1
-          : phase === "countdown"
-            ? 1 -
-              T.MathUtils.smootherstep(
-                c.countdown - remaining,
-                0,
-                c.retreatTime,
-              )
-            : phase === "caught"
-              ? game.revives >= c.maxRevives
-                ? T.MathUtils.smootherstep(caught, 0, 0.55)
-                : 1
-              : 0;
-    giant.body.visible = phase !== "menu" && phase !== "gameOver";
-    const custom = runner.asset !== "Goliath";
-    const scale = custom ? 0.51 - portrait * 0.14 : 0.56 - portrait * 0.14;
-    const tan = Math.tan((camera.fov * Math.PI) / 360);
-    const gap =
-      (camera.position.y - scale * 2.68) /
-      Math.tan(c.pitch + Math.atan(0.75 * tan));
-    const chase = d * 1.24 + approach * 7 + caught * 4;
-    giant.body.scale.setScalar(T.MathUtils.lerp(scale, 1, approach));
-    giant.body.position.set(
-      T.MathUtils.lerp(
-        camera.position.x +
-          (custom
-            ? 0
-            : -Math.min(
-                1.65,
-                ((gap * tan * size.width) / size.height) * 0.52,
-              )) +
-          run.x * 0.06,
-        run.x * 0.73 - 0.36,
-        approach,
-      ),
-      Math.abs(Math.sin(chase)) * 0.058,
-      T.MathUtils.lerp(
-        camera.position.z - gap - (runner.name === "Samson" ? 0.16 : 0),
-        custom ? 2 : 1.05,
-        approach,
-      ),
-    );
-    giant.body.rotation.y = custom ? 0 : -0.18;
-    if (phase === "caught" && game.revives < c.maxRevives)
-      giant.body.position.z = (custom ? 2 : 1.05) - caught * 0.52;
+
+    giant.body.visible = approach >= 0;
+    if (!giant.body.visible) {
+      chaseSide.current = run.x < -0.5 ? 1 : -1;
+      chaseX.current = run.x;
+    }
+    if (giant.body.visible) {
+      const humanoid = runner.asset === "Goliath",
+        horse = runner.asset === "Chariot",
+        wave = runner.asset === "Wave";
+      const catchTime = phase === "caught" ? 1 - remaining / c.caught : 0;
+      const grab = T.MathUtils.smootherstep(catchTime, 0.25, 0.76);
+      const side = chaseSide.current;
+      chaseX.current = T.MathUtils.damp(chaseX.current, run.x, 10, dt);
+      const behind = humanoid ? 1.43 : horse ? 2.91 : wave ? 2.64 : 2.44;
+      const contact = humanoid ? 0.49 : horse ? 1.48 : wave ? 0.27 : 0.94;
+      const offset = humanoid ? 1.05 : wave ? 0 : 0.89;
+      giant.body.position.set(
+        T.MathUtils.lerp(
+          camera.position.x + side * (humanoid ? 1.5 : 0),
+          chaseX.current +
+            side * offset * (1 - (humanoid ? 0.48 : 0.67) * grab),
+          approach,
+        ),
+        0,
+        T.MathUtils.lerp(
+          camera.position.z + 0.12,
+          T.MathUtils.lerp(behind, contact, grab),
+          approach,
+        ),
+      );
+      giant.body.rotation.y = humanoid ? side * (0.35 + 0.51 * grab) : 0;
+      if (phase !== "quiz")
+        giant.animate(
+          phase === "caught"
+            ? "caught"
+            : phase === "countdown"
+              ? "idle"
+              : "run",
+          dt,
+          run.speed,
+          undefined,
+          phase === "caught" ? impactTime : undefined,
+        );
+    }
     const bar = document.getElementById("bar");
     if (bar && selected === null)
       bar.style.transform = "scaleX(" + remaining / c.quiz + ")";

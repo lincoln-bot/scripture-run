@@ -36,7 +36,7 @@ Place optional MP3s in public/audio and restart Vite or rebuild. The filenames b
 - localStorage holds coins, high score, runner selection and unlocks in covenant.totals. A completed run deposits once. A purchase saves ownership and balance together. The game reads earlier saves with no roster. covenant.seen stores question IDs as soon as questions appear.
 - The 40-question pool cycles as a whole. First attempts prefer easy questions. If those run out, the first attempt gets a book and initial-letter clue on a remaining hard question. Second attempts draw hard questions without clues. See QUESTIONS_REVIEW.md.
 - Settings offers High and Low. High enables shadow mapping, floating-point bloom and dust. Low uses one render pass, contact shading and up to 1× resolution. Resolution adapts to frame times every 90 running frames. The app loads the active pair of GLBs on demand and reuses scene geometry, obstacles and instanced coins.
-- All art assets ship locally. See [CREDITS.md](CREDITS.md) for source links and licenses. To rebuild the original chaser models, run `node tools/build-chasers.mjs` from the project root.
+- All art assets ship locally. See [CREDITS.md](CREDITS.md) for source links and licenses. Rebuild the human rigs with `node tools/build-runners.mjs`. Run phase advances once per 6.4 world units. Lane lean blends on the live body transform. The chaser is visible during crashes and for the two protected seconds after a revive, retreating during the last half second. To rebuild the animal, chariot and wave models, run `node tools/build-chasers.mjs` from the project root.
 
 ## Tuning a run
 
@@ -51,6 +51,7 @@ Edit [src/config.ts](src/config.ts) and rebuild. Times use seconds, distances us
 Start `npm run preview -- --port 3000`. Each script uses an isolated Chromium session. Set URL for another local server or CHROMIUM_PATH for a Chromium installation outside /usr/bin/chromium.
 
 - `LOW=1 node check.mjs` plays through revives, capture, restart, a wrong answer and timeout. Omit LOW for high quality.
+- `node check-poses.mjs` checks the four pairs with controlled clock steps against a Vite **development** server on port 3553. It intercepts modules only inside the test browser.
 - `node check-pace.mjs` jumps the first barrel, slides under the banner and dodges left through 60 metres.
 - `node check-roster.mjs` uses a temporary 3,000-coin test balance to check purchases, selections, audio and reloads.
 - `node check-controls.mjs` checks landscape navigation, insufficient funds, jump, slide and crash audio calls. Voice checks intercept speech requests. Device speech quality and real phone frame rate need a physical browser.

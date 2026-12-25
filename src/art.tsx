@@ -46,30 +46,34 @@ export function useArt() {
 
 export function usePair(runner: Runner) {
   const [hero, chaser] = useGLTF([
-    "/art/" + runner.name + ".glb",
-    "/art/" + runner.asset + ".glb",
+    "/models/" + runner.name + ".glb",
+    (runner.asset === "Goliath" ? "/models/" : "/art/") + runner.asset + ".glb",
   ]);
   return useMemo(
     () => ({
-      hero: actor(hero, 0.89),
+      hero: actor(hero, 1),
       giant: actor(
         chaser,
-        runner.asset === "Goliath" ? 1.1 : 1,
-        runner.asset === "Goliath",
+        runner.asset === "Goliath"
+          ? 1.15
+          : runner.asset === "Wave"
+            ? 0.58
+            : runner.asset === "Chariot"
+              ? 0.61
+              : 0.67,
       ),
     }),
     [hero, chaser, runner],
   );
 }
-type Motion = "idle" | "run" | "slide" | "jump" | "caught" | "stumble";
+type Motion = "idle" | "run" | "slide" | "jump" | "caught" | "stumble" | "land";
 function actor(
   model: { scene: T.Group; animations: T.AnimationClip[] },
   scale: number,
-  forward = true,
 ) {
   const body = new T.Group();
   const rig = model.scene;
-  rig.rotation.y = forward ? Math.PI : 0;
+
   rig.scale.setScalar(scale);
   rig.traverse((m) => {
     if (m instanceof T.Mesh) {
@@ -83,23 +87,47 @@ function actor(
     model.animations.map((clip) => [clip.name, mixer.clipAction(clip)]),
   );
   let current: T.AnimationAction | undefined;
-  function animate(name: Motion, dt: number, speed: number) {
+  function animate(
+    name: Motion,
+    dt: number,
+    speed: number,
+    distance?: number,
+    poseTime?: number,
+  ) {
     const action = actions.get(name)!;
     if (action !== current) {
-      const blend = name === "slide" ? 0.055 : 0.105;
+      const blend =
+        name === "slide"
+          ? 0.035
+          : name === "land" || name === "jump"
+            ? 0.045
+            : 0.092;
       current?.fadeOut(blend);
       action.reset();
-      if (name === "stumble" || name === "caught") {
+      if (["stumble", "caught", "jump", "land", "slide"].includes(name)) {
         action.setLoop(T.LoopOnce, 1);
         action.clampWhenFinished = true;
-        action.setDuration(name === "stumble" ? config.stumble : config.caught);
+        if (name === "caught" || name === "stumble")
+          action.setDuration(
+            name === "stumble" ? config.stumble : config.caught,
+          );
       }
       if (current) action.fadeIn(blend);
       action.play();
       current = action;
     }
-    if (name === "run")
-      action.timeScale = 1.32 + 0.06 * (speed - config.startSpeed);
+    if (name === "run" && distance !== undefined) {
+      action.timeScale = 0;
+      action.time = (distance / 6.4) % 1;
+    } else if (poseTime !== undefined) {
+      action.timeScale = 0;
+      const duration = action.getClip().duration;
+      action.time = Math.min(
+        duration,
+        name === "caught" ? (poseTime * duration) / config.caught : poseTime,
+      );
+    } else if (name === "run")
+      action.timeScale = (speed / 6.4) * action.getClip().duration;
     mixer.update(dt);
   }
   return { body, animate };
