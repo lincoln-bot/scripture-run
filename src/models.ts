@@ -233,3 +233,41 @@ export function david() {
   }
   return { body, limbs, scarf };
 }
+
+// Temporary bronze helmet, crest and scale armor for the pursuing giant.
+export function goliath() {
+  const { add: b, finish } = batch();
+  const bronze = "#ad6835",
+    steel = "#384453";
+  b(steel, 0, 1.35, 0, 0.65, 1.24, 0.41, cone);
+  for (let i = 0; i < 5; i++)
+    b(
+      i % 2 ? bronze : "#804329",
+      0,
+      1.36 + i * 0.123,
+      0,
+      0.57,
+      0.126,
+      0.416,
+      tube,
+    );
+  b(dark, 0, 2, 0, 0.345, 0.34, 0.34, ball);
+  b(bronze, 0, 2.17, 0, 0.392, 0.36, 0.39, ball);
+  b(gold, 0, 2.13, 0, 0.395, 0.07, 0.394, tube);
+  b("#922436", 0, 2.49, 0, 0.088, 0.194, 0.43, ball);
+  b(gold, 0, 2.32, 0.28, 0.073, 0.4, 0.09, cube, 0, 0, -0.5);
+  const body = finish(),
+    arms = [];
+  for (const s of [-1, 1]) {
+    const arm = batch();
+    arm.add("#844536", 0, -0.42, 0, 0.166, 0.86, 0.17, tube);
+    arm.add(steel, 0, -0.6, 0, 0.186, 0.36, 0.19, tube);
+    arm.add(bronze, 0, 0, 0, 0.36, 0.31, 0.425, ball);
+    arm.add(gold, 0, -0.1, 0, 0.343, 0.07, 0.413, tube);
+    const m = arm.finish();
+    m.position.set(s * 0.61, 1.82, 0);
+    arms.push(m);
+    body.add(m);
+  }
+  return { body, arms };
+}

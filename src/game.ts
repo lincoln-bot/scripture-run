@@ -45,6 +45,7 @@ export class Run {
   slide = 0;
   drop = 0;
   dropHeight = 0;
+  shield = 0;
   hit: Kind | null = null;
   queue: { action: Action; left: number }[] = [];
   input(action: Action) {
@@ -86,6 +87,7 @@ export class Run {
       if (this.act(q.action) || (q.left -= dt) <= 0) this.queue.splice(i, 1);
       else i++;
     }
+    this.shield = Math.max(0, this.shield - dt);
     this.speed = Math.min(c.maxSpeed, this.speed + c.acceleration * dt);
     this.distance += this.speed * dt;
     this.move = Math.max(0, this.move - dt);
@@ -123,7 +125,7 @@ export class Run {
             this.coins++;
           }
       }
-      if (Math.abs(d) > c.hitDepth) continue;
+      if (this.shield > 0 || Math.abs(d) > c.hitDepth) continue;
       row.blocks.forEach((k, l) => {
         if (!k || Math.abs(this.x - (l - 1) * c.lane) > c.hitWidth) return;
         if (

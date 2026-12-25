@@ -1,62 +1,72 @@
 import { chromium } from "playwright-core";
+import { questions } from "./src/data/bibleQuestions.ts";
+import assert from "node:assert/strict";
 const b = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH ?? "/usr/bin/chromium",
   args: ["--no-sandbox", "--enable-unsafe-swiftshader"],
 });
-const p = await b.newPage({ hasTouch: true });
-p.on("pageerror", console.error);
-p.on("console", (m) => console.log(m.text().slice(0, 180)));
-await p.goto("http://localhost:4173");
-for (const [width, height] of [
-  [1100, 700],
-  [390, 844],
-]) {
-  await p.setViewportSize({ width, height });
-  await p.waitForTimeout(1100);
-  await p.screenshot({ path: "playtest-" + width + ".png" });
-}
-const until = async (n) => {
-  await p.waitForFunction(
-    (n) =>
-      Number(document.querySelector("#distance").innerText) >= n ||
-      document.body.innerText.includes("COLLISION"),
-    n,
-    { timeout: 45000 },
+const p = await b.newPage({
+  hasTouch: true,
+  viewport: { width: 390, height: 844 },
+});
+const errors = [];
+p.on("pageerror", (e) => {
+  errors.push(e);
+  console.error(e);
+});
+const phase = (name) =>
+  p.waitForSelector('main[data-phase="' + name + '"]', { timeout: 60000 });
+const shot = (name) => p.screenshot({ path: "playtest-" + name + ".png" });
+async function answer(correct, keyboard) {
+  await phase("quiz");
+  const title = await p.locator("h2").innerText();
+  const q = questions.find((q) => q.question === title);
+  const index = (await p.locator(".option").allTextContents()).findIndex(
+    (s) => s.slice(1) === q.options[q.correctIndex],
   );
-  console.log(await p.locator("body").innerText());
-};
-const cdp = await p.context().newCDPSession(p);
-async function swipe(x, y) {
-  for (const type of ["touchStart", "touchMove", "touchEnd"])
-    await cdp.send("Input.dispatchTouchEvent", {
-      type,
-      touchPoints:
-        type === "touchEnd"
-          ? []
-          : [
-              {
-                x: 180 + (type === "touchMove" ? x : 0),
-                y: 390 + (type === "touchMove" ? y : 0),
-              },
-            ],
-    });
+  assert.ok(index >= 0);
+  console.log(q.id, q.difficulty, title);
+  const choice = correct ? index : (index + 1) % 4;
+  if (keyboard) await p.keyboard.press(String(choice + 1));
+  else await p.locator(".option").nth(choice).tap();
+  await p.locator(".right").waitFor();
+  await p.keyboard.press(String(((choice + 1) % 4) + 1));
+  await phase(correct ? "countdown" : "caught");
 }
-await p.locator(".start").tap();
-await swipe(-80, 0);
-await until(24);
-await p.keyboard.press("p");
-await p.getByText("Resume").click();
-await p.getByText("Retry").waitFor({ timeout: 45000 });
-console.log(await p.locator("body").innerText());
-await p.setViewportSize({ width: 840, height: 500 });
-await p.keyboard.press("Space");
-await until(18);
-await p.keyboard.press("ArrowUp");
-await until(36);
-await p.keyboard.press("s");
-await until(42);
-await p.keyboard.press("a");
-await until(59);
-if ((await p.locator("#distance").innerText().then(Number)) < 59)
-  throw Error("Stopped before 59 m");
-await b.close();
+try {
+  await p.goto(process.env.URL ?? "http://localhost:3000");
+  await p.locator(".start").tap();
+  await phase("running");
+  await p.waitForFunction(
+    () => Number(document.querySelector("#distance").innerText) > 3,
+  );
+  await shot("run");
+  await phase("quiz");
+  await shot("quiz");
+  await p.evaluate(() => window.dispatchEvent(new Event("blur")));
+  await p.getByText("Resume").waitFor();
+  await p.waitForTimeout(1200);
+  await p.getByText("Resume").click();
+  await answer(true, false);
+  await phase("running");
+  await answer(true, true);
+  await phase("running");
+  await phase("gameOver");
+  console.log(await p.locator("article").innerText());
+  await shot("end");
+  await p.getByText("Run Again").click();
+  await phase("running");
+  await p.setViewportSize({ width: 860, height: 500 });
+  await answer(false, true);
+  await phase("gameOver");
+  await p.getByText("Menu", { exact: true }).click();
+  await phase("menu");
+  await p.keyboard.press("Space");
+  await phase("quiz");
+  await phase("caught");
+  await phase("gameOver");
+  console.log(await p.evaluate(() => JSON.stringify(localStorage)));
+  assert.deepEqual(errors, []);
+} finally {
+  await b.close();
+}

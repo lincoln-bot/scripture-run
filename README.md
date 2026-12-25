@@ -1,11 +1,19 @@
-# Covenant Run
+# Covenant Run · Step 2
 
-Step 1 playtest. Use Node 24 and run `npm ci`, then `npm run dev`. Run `npm test` for the simulation checks and `npm run build` for a production bundle. Serve dist over HTTP.
+Use Node 24. Run `npm ci` and `npm run dev` for development. Press **K** while running without protection to force a crash in development only. Run `npm test` for simulation and data tests and `npm run build` for a production bundle. Serve dist over HTTP.
 
-Use arrows or WASD. Space jumps or starts a run. P or Escape pauses and resumes. Swipe anywhere during play. Down in the air drops into a slide.
+For the Chromium smoke test, start `npm run preview -- --port 3000`, then run `node check.mjs`. Set URL for another local server or CHROMIUM_PATH for a Chromium installation outside /usr/bin/chromium. The script plays through two successful quizzes, third-crash capture, a wrong answer and a timeout. Screenshots are written to playtest-*.png.
 
-The first five rows repeat for testing. Stay centered, jump around 18 m, slide around 36 m, then move left before 56 m. Jump the cart and slide through the low arch. Later rows vary. A crash stops the simulation until retry. Totals reset on retry.
+## Play
 
-Movement, hitboxes, speed, camera and spacing live in src/config.ts. The simulation in src/game.ts is independent of React. Zustand controls screen changes. Course animates the scene and updates counters directly. The temporary hero and props are built in src/models.ts.
+Use arrows, WASD or swipes. Space jumps. Down in midair drops into a slide. P, Escape or the pause icon suspends a run. Losing focus or switching tabs freezes simulation and timers until Resume.
 
-For a Chromium smoke test start npm run preview on port 4173, then run node check.mjs. Set CHROMIUM_PATH if Chromium is installed outside /usr/bin/chromium.
+Run straight into the first barrel to try the quiz. Tap an option or press 1–4. A correct answer clears obstacles within 25 units, starts a 1.5-second countdown and grants two seconds of protection. A wrong answer, timeout or third crash ends the run. Score is one point per whole metre plus ten per coin.
+
+## Implementation
+
+- src/session.ts owns the seven phases and a pause flag. Zustand signals screen changes. The scene updates positions, counters and timer displays directly. The named window events are trip, correct, wrong and caught. There is no audio yet.
+- src/game.ts holds the Step 1 movement and track simulation. src/config.ts holds tunable timings and score values.
+- localStorage stores combined coins and high score in covenant.totals once on game over. covenant.seen stores question IDs as soon as questions appear, so abandoning a run keeps its questions marked seen.
+- The 40-question pool cycles as a whole. First attempts prefer easy questions. If they run out, the first attempt receives a book and initial-letter clue on a remaining hard question. Second attempts draw hard questions without clues. See QUESTIONS_REVIEW.md.
+- David, Goliath, motions and scenery are placeholders. Final assets, sound, other characters and device performance work are deferred.
