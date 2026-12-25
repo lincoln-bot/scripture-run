@@ -481,9 +481,11 @@ function App() {
   useEffect(() => {
     const unlock = () => sound.unlock();
     window.addEventListener("pointerdown", unlock, { passive: true });
+    window.addEventListener("pointerup", unlock, { passive: true });
     window.addEventListener("keydown", unlock);
     return () => {
       window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("pointerup", unlock);
       window.removeEventListener("keydown", unlock);
     };
   }, []);
@@ -544,6 +546,7 @@ function App() {
     }
     function visibility() {
       if (document.hidden) blur();
+      sound.visibilityChanged();
     }
     document.addEventListener("visibilitychange", visibility);
     window.addEventListener("keydown", key);

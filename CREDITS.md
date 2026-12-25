@@ -18,7 +18,9 @@ The remaining pursuers are original skinned GLBs made for Covenant Run. The geom
 
 ## Sound
 
-The original instrumental in public/audio/gospel.mp3 was made for Covenant Run with OpenAI Sound. The 32-second loop uses gospel piano, organ, bass, drums and handclaps. It was exported to MP3 using FFmpeg. Coin, jump, slide, impact and quiz effects are synthesized at runtime in src/sound.ts. Trip lines use browser SpeechSynthesis when no MP3 override is provided. No commercial recordings are included.
+The background track in `public/audio/music.mp3` was supplied by the project owner as `music.mp3.mp3` and is used unchanged.
+
+The original fallback instrumental in public/audio/gospel.mp3 was made for Covenant Run with OpenAI Sound. The 32-second loop uses gospel piano, organ, bass, drums and handclaps. It was exported to MP3 using FFmpeg. Coin, jump, slide, impact and quiz effects are synthesized at runtime in src/sound.ts. Trip lines use browser SpeechSynthesis when no MP3 override is provided.
 
 ## PBR surfaces
 

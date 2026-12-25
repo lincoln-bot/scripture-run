@@ -19,13 +19,13 @@ Tap the runner's name on the menu. Swipe or use arrows to preview each character
 
 ## Audio
 
-The first touch or keypress enables Web Audio. The speaker mutes the game. Open Settings from the menu or pause screen to toggle the trip line and hear a preview. The game uses the device's English speech synthesizer when voice files are absent or cannot be decoded. Without a compatible voice, supply recordings.
+The first tap or keypress starts the supplied music loop. Pausing or muting preserves playback position. The track quiets during the quiz and returns to normal as running resumes. The speaker mutes the game. Open Settings from the menu or pause screen to toggle the trip line and hear a preview. The game uses the device's English speech synthesizer when voice files are absent or cannot be decoded. Without a compatible voice, supply recordings.
 
 Place optional MP3s in public/audio and restart Vite or rebuild. The filenames below are detected at build time.
 
 | File | Use |
 |---|---|
-| music.mp3 | Replace the original 32-second gospel.mp3 loop |
+| music.mp3 | Supplied background track with gospel.mp3 as fallback |
 | lord-help-me.mp3 | Default trip line |
 | jesus.mp3 | Alternate trip line |
 

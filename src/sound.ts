@@ -20,7 +20,9 @@ class AudioEngine {
   private ctx?: AudioContext;
   private master?: GainNode;
   private music?: GainNode;
-  private playing = false;
+  private playing = true;
+  private offset = 0;
+  private startedAt = 0;
   private loop?: AudioBufferSourceNode;
   private voice?: AudioBufferSourceNode;
   private clips = new Map<string, AudioBuffer>();
@@ -46,7 +48,7 @@ class AudioEngine {
       this.master.gain.value = this.muted ? 0 : 1;
       this.music = ctx.createGain();
       this.music.connect(this.master);
-      this.music.gain.value = 0.35;
+      this.music.gain.value = 0.34;
       for (const file of __OVERRIDES__)
         if (file !== "music.mp3") void this.load(file);
       void this.loadMusic();
@@ -62,24 +64,33 @@ class AudioEngine {
     const ctx = this.ctx,
       buffer = this.clips.get("music.mp3") ?? this.clips.get("gospel.mp3");
     if (!ctx || !buffer) return;
-    if (!this.playing || this.muted) {
-      this.loop?.stop();
+    if (!this.playing || this.muted || document.hidden) {
+      if (!this.loop) return;
+      this.offset =
+        (this.offset + ctx.currentTime - this.startedAt) % buffer.duration;
+      this.loop.stop();
+      this.loop.disconnect();
       this.loop = undefined;
     } else if (!this.loop) {
       const source = (this.loop = ctx.createBufferSource());
       source.buffer = buffer;
       source.loop = true;
       source.connect(this.music!);
-      source.start();
+      this.startedAt = ctx.currentTime;
+      source.start(this.startedAt, this.offset);
     }
+  }
+  visibilityChanged() {
+    this.sync();
   }
   state(phase: Phase, paused: boolean) {
     this.playing =
-      !paused && ["running", "stumbling", "quiz", "countdown"].includes(phase);
+      !paused &&
+      ["menu", "running", "stumbling", "quiz", "countdown"].includes(phase);
     if (paused || phase === "menu") this.silenceVoice();
     if (this.ctx && this.music)
       this.music.gain.setTargetAtTime(
-        phase === "running" ? 0.34 : 0.075,
+        phase === "running" || phase === "menu" ? 0.34 : 0.075,
         this.ctx.currentTime,
         0.09,
       );
