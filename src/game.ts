@@ -107,14 +107,16 @@ export class Run {
   hit: Kind | "turn" | null = null;
   queue: { action: Action; left: number }[] = [];
   input(action: Action) {
+    if (
+      (action === "left" || action === "right") &&
+      this.turns.steer(action === "left" ? -1 : 1, this.distance, this.speed)
+    )
+      return;
     this.queue.push({ action, left: c.buffer });
   }
   act(action: Action) {
     if (action === "left" || action === "right") {
-      if (
-        this.turns.steer(action === "left" ? -1 : 1, this.distance, this.speed)
-      )
-        return true;
+      if (this.turns.turning) return true;
       if (this.move > 0) return false;
       this.from = this.x;
       this.lane = Math.max(
@@ -152,7 +154,7 @@ export class Run {
     this.shield = Math.max(0, this.shield - dt);
     this.speed = Math.min(c.maxSpeed, this.speed + c.acceleration * dt);
     this.distance += this.speed * dt;
-    if (!this.turns.update(this.distance, this.shield)) {
+    if (!this.turns.update(this.distance, this.shield, dt, this.speed)) {
       this.distance = this.turns.at;
       this.hit = "turn";
       return;

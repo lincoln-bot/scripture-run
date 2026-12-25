@@ -18,6 +18,26 @@ import "@fontsource/barlow-condensed/latin-700.css";
 import "./style.css";
 import { pursuit } from "./pursuit";
 import { Session } from "./session";
+import { softwareRenderer } from "./compat";
+const android = /Android/i.test(navigator.userAgent);
+const safe = new URLSearchParams(location.search).get("safe") === "1";
+function createRenderer(options: T.WebGLRendererParameters) {
+  const canvas = options.canvas as HTMLCanvasElement;
+  const context = safe
+    ? null
+    : canvas.getContext("webgl2", {
+        alpha: true,
+        antialias: false,
+        powerPreference: "default",
+      });
+  if (!context) return softwareRenderer(canvas);
+  return new T.WebGLRenderer({
+    canvas,
+    context,
+    alpha: true,
+    antialias: false,
+  });
+}
 const diagnostics = new URLSearchParams(location.search).get("perf") === "1";
 const useGame = create(() => ({ revision: 0 }));
 const game = new Session(
@@ -99,10 +119,12 @@ function world({ paving, walls }: ReturnType<typeof useArt>) {
   };
 }
 function Course({
+  onReady,
   low,
   runner,
   preview,
 }: {
+  onReady: (loaded: boolean) => void;
   low: boolean;
   runner: Runner;
   preview: boolean;
@@ -113,6 +135,7 @@ function Course({
   const chaseSide = useRef(-1),
     chaseX = useRef(0);
   const turn = useRef(0);
+  const lastPlant = useRef(0);
   const roll = useRef(0);
   const lastRun = useRef(game.run);
   const quality = useRef({ frames: 0, total: 0 });
@@ -123,6 +146,10 @@ function Course({
     () => world(art),
     [art],
   );
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => onReady(true));
+    return () => cancelAnimationFrame(frame);
+  }, [onReady]);
   const cam = useRef<T.PerspectiveCamera>(null!);
   useFrame(({ size, setDpr, viewport }) => {
     const now = performance.now();
@@ -172,6 +199,7 @@ function Course({
       }
     }
     if (!game.active) meter.current.frames = meter.current.total = 0;
+
     game.advance(game.active ? dt : elapsed);
     if (before.coins > coins) sound.effect("coin");
     if (air < 0 && before.air >= 0) sound.effect("jump");
@@ -191,6 +219,14 @@ function Course({
     const picked = before.coins > coins;
     const calm = reduceMotion.matches;
     fx.counters(game.score, picked, dt, active);
+    if (reset) lastPlant.current = 0;
+    if (run.turns.serial !== lastPlant.current) {
+      lastPlant.current = run.turns.serial;
+      sound.effect("turn");
+      if (!calm && run.y === 0)
+        fx.dust.fire(run.x + run.turns.choice * 0.115, 0.045);
+    }
+    const bend = path.update(run.turns, d);
 
     if (!calm) {
       if (before.landings !== landings) fx.dust.fire(run.x, 0.06);
@@ -257,7 +293,7 @@ function Course({
     camera.rotation.set(
       racing ? -c.pitch - crane * 0.104 : -0.145,
       0,
-      roll.current + shake * 0.14,
+      roll.current + shake * 0.14 + (calm ? 0 : bend * c.turnTilt),
     );
     scene.visible = !preview;
     if (preview) {
@@ -267,13 +303,14 @@ function Course({
       turn.current += dt * 0.92;
     }
     camera.updateProjectionMatrix();
-    const bend = path.update(run.turns, d);
+
     const cue = document.getElementById("turn-cue");
     if (cue) {
       const turns = run.turns;
       const left = (turns.at - d) / run.speed;
-      const open = left <= c.turnWindow + c.turnBuffer;
-      cue.hidden = left > 2.4 || left < 0 || !active;
+      const open = left <= c.turnWindow || !!turns.choice;
+      cue.hidden =
+        left > c.turnReaction || turns.plant !== null || left < 0 || !active;
       if (!cue.hidden) {
         const arrows =
           turns.choice === 1
@@ -296,8 +333,7 @@ function Course({
       const gap = d - row.z;
       path.place(group, row.z, 0, 0);
       group.visible =
-        gap > -69 &&
-        (row.z < run.turns.center || !!(run.turns.choice || run.turns.exit));
+        gap > -69 && (row.z < run.turns.center || run.turns.plant !== null);
       props.forEach((lane, j) =>
         lane.forEach((m, k) => (m.visible = row.blocks[j] === kinds[k])),
       );
@@ -306,8 +342,7 @@ function Course({
           z = gap + lead;
         if (row.coins & (1 << j) || z > 6 || z < -63) continue;
         const at = row.z - lead;
-        if (at >= run.turns.center && !run.turns.choice && !run.turns.exit)
-          continue;
+        if (at >= run.turns.at && run.turns.plant === null) continue;
         path.place(
           transform,
           at,
@@ -350,7 +385,8 @@ function Course({
     hero.body.rotation.y = preview
       ? Math.PI + Math.sin(turn.current) * 0.65
       : 0;
-    if (!preview) hero.body.rotation.y = -bend * 0.14;
+    if (!preview)
+      hero.body.rotation.y = run.turns.cameraYaw - run.turns.runnerYaw;
     hero.body.scale.setScalar(preview ? (size.height < 550 ? 1.38 : 1.55) : 1);
 
     if (reset) {
@@ -365,7 +401,7 @@ function Course({
       direction ? 24 : 13,
       dt,
     );
-    hero.body.rotation.z = bankAngle.current - bend * 0.16;
+    hero.body.rotation.z = bankAngle.current - bend * 0.26;
     if (active && run.landings !== landings) landing.current = 0.14;
     else landing.current = Math.max(0, landing.current - dt);
     const motion = game.correcting
@@ -518,11 +554,13 @@ const actions: Record<string, Action> = {
   ArrowDown: "slide",
 };
 function App() {
+  const [loaded, setLoaded] = React.useState(false);
   const [low, setLow] = React.useState(() => {
     try {
-      return localStorage.getItem("covenant.low") === "1";
+      const preference = localStorage.getItem("covenant.low");
+      return safe || preference === "1" || (android && preference === null);
     } catch {
-      return false;
+      return true;
     }
   });
 
@@ -564,7 +602,7 @@ function App() {
   }, [phase, paused]);
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (e.repeat) return;
+      if (e.repeat || !loaded) return;
       if (panel) {
         if (e.code === "Escape") close();
         if (preview && e.code === "ArrowLeft") move(-1);
@@ -625,7 +663,7 @@ function App() {
       window.removeEventListener("keydown", key);
       window.removeEventListener("blur", blur);
     };
-  }, [panel]);
+  }, [panel, loaded]);
 
   return (
     <main
@@ -667,16 +705,31 @@ function App() {
       <Canvas
         shadows={low ? false : "percentage"}
         dpr={low ? 1 : [1, 1.5]}
-        gl={{ alpha: true, antialias: false }}
+        gl={createRenderer}
         onCreated={({ gl }) => {
+          gl.domElement.addEventListener("webglcontextlost", (e) => {
+            e.preventDefault();
+            pause(true);
+            setLow(true);
+          });
           if (!gl.extensions.has("EXT_color_buffer_float")) {
             capability(false);
             setLow(true);
           }
         }}
       >
-        <Course low={low} runner={runner} preview={preview} />
+        <Course
+          onReady={setLoaded}
+          low={low}
+          runner={runner}
+          preview={preview}
+        />
       </Canvas>
+      {!loaded && (
+        <div className="loading">
+          Loading the road… <a href="?safe=1">Use compatibility mode</a>
+        </div>
+      )}
       <header
         className={
           "absolute flex items-center gap-2 " + (playing ? "raceHud" : "")
@@ -814,6 +867,7 @@ function App() {
           <footer className="absolute w-full">
             <button
               className="start pointer-events-auto"
+              disabled={!loaded}
               onClick={() => (ready ? game.start() : pause(false))}
             >
               <span>
@@ -940,4 +994,26 @@ function App() {
     </main>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+class StartupGuard extends React.Component<React.PropsWithChildren> {
+  state = { error: false };
+  static getDerivedStateFromError() {
+    return { error: true };
+  }
+  render() {
+    return this.state.error ? (
+      <div className="loading">
+        Game could not load.{" "}
+        <a href={safe ? "./" : "?safe=1"}>
+          {safe ? "Retry" : "Use compatibility mode"}
+        </a>
+      </div>
+    ) : (
+      this.props.children
+    );
+  }
+}
+createRoot(document.getElementById("root")!).render(
+  <StartupGuard>
+    <App />
+  </StartupGuard>,
+);

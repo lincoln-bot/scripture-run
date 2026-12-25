@@ -111,7 +111,7 @@ export class Session {
       this.phase === "quiz" &&
       this.saved &&
       this.run.turns.missed &&
-      this.remaining <= c.turnSeconds
+      this.remaining <= c.turnCamera
     );
   }
   get active() {
@@ -200,7 +200,7 @@ export class Session {
       r.queue.length = 0;
     }
     this.remaining =
-      c.feedback + (this.saved && this.run.turns.missed ? c.turnSeconds : 0);
+      c.feedback + (this.saved && this.run.turns.missed ? c.turnCamera : 0);
     this.notify();
     this.emit(this.saved ? "correct" : "wrong");
   }
@@ -219,7 +219,7 @@ export class Session {
     const correcting = this.correcting;
     this.remaining = Math.max(0, this.remaining - dt);
     if (this.correcting) {
-      this.run.turns.recover(1 - this.remaining / c.turnSeconds);
+      this.run.turns.recover(1 - this.remaining / c.turnCamera);
       if (!correcting) this.notify();
     }
     if (this.remaining > 1e-8) return;

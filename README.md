@@ -6,7 +6,7 @@ Use Node 24. Run `npm ci` and `npm run dev` for development. Press **K** during 
 
 Use arrows, WASD or swipes. Space jumps. Down in midair drops into a slide. P, Escape or the pause button suspends a run. Losing focus or switching tabs freezes simulation and timers until Resume.
 
-A gold sign marks each junction. When the cue turns teal, swipe or press left or right to take the indicated route. Both exits work at a T. A check mark confirms the choice. Before the cue opens, sideways inputs change lanes. A missed turn starts the normal crash sequence. A correct quiz answer steers through the junction before the countdown.
+A gold sign marks each junction. Swipe or press left or right when the cue turns teal. A slightly earlier swipe on the amber cue is buffered. Both exits work at a T. A check mark confirms a buffered choice. Before the cue opens, sideways inputs change lanes. A missed turn starts the normal crash sequence. A correct quiz answer steers through the junction before the countdown.
 
 Run straight into the first barrel to try the quiz. Tap an option or press 1–4. A correct answer clears obstacles within 25 units, starts a 1.5-second countdown and grants two seconds of protection. A wrong answer, timeout or third crash ends the run. Score is one point per whole metre plus ten per coin.
 
@@ -48,13 +48,19 @@ Edit [src/config.ts](src/config.ts) and rebuild. Times use seconds, distances us
 - `laneSeconds`, `swipePixels`, `buffer`, `slide` and `drop` tune input. After five introductory rows, `restRows` clear rows alternate with groups of `busyRows`. Spacing varies around `rowSpacing` by up to `spacingVariation`, allowing time to cross both lanes.
 - `cameraHeight`, `cameraBack` and `fov` set the base view. The portrait offsets increase as the screen narrows. `fovGain` is the extra angle at full speed. Reduced motion disables bob, lean, shake, pickup and landing particles, and counter animation.
 
-Junction timing is in `src/config.ts`. The first approach leaves space for the introductory rows. Later corners use `turnMin` and `turnMax` seconds at the predicted speed, with a 1.05 s `turnWindow` and 0.22 s `turnBuffer`. The curve takes about 0.32 s (`turnSeconds`). The course reserves `turnClear` units either side of the decision point. For recovery at a T the automatic route goes right.
+Junction timing is in `src/config.ts`. The first approach leaves space for the introductory rows. Later corners use `turnMin` and `turnMax` seconds at the predicted speed, with 0.90 s of warning (`turnReaction`) including a 0.22 s `turnBuffer` followed by the 0.68 s immediate `turnWindow`. The runner turns in 0.10 s (`turnSeconds`) and the camera follows in 0.18 s (`turnCamera`), banking by 0.052 radians (`turnTilt`). The course reserves `turnClear` units either side of the decision point. For recovery at a T the automatic route goes right.
+
+## Android
+
+Android defaults to low quality and streams music. When WebGL2 is unavailable, the compatibility renderer draws the same skinned geometry at a reduced resolution with simpler lighting and no textures. Add `?safe=1` to force it. Browser saves use the same storage keys in either mode.
 
 ## Browser checks
 
 Start `npm run preview -- --port 3000`. Each script uses an isolated Chromium session. Set URL for another local server or CHROMIUM_PATH for a Chromium installation outside /usr/bin/chromium.
 
 - `LOW=1 node check.mjs` plays through revives, capture, restart, a wrong answer and timeout. Omit LOW for high quality.
+- `SHARP=1 RUNNERS=David node check-poses.mjs` checks both speeds and directions, including swipes at a T, on the development server at port 3553.
+- `URL=http://localhost:3000 node check-android.mjs` uses Pixel 5 emulation. Set `NOGL=1` to exercise the software renderer.
 - `CAPTURE=1 node check-poses.mjs` checks portrait and landscape captures. `TURNS=1 RUNNERS=David node check-poses.mjs` checks keyboard, touch and missed-turn recovery. Both use the development server on port 3553.
 - `node check-poses.mjs` checks the four pairs with controlled clock steps against a Vite **development** server on port 3553. It intercepts modules only inside the test browser.
 - `node check-pace.mjs` jumps the first barrel, slides under the banner and dodges left through 60 metres.

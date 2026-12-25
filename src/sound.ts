@@ -18,6 +18,7 @@ class AudioEngine {
   muted = setting("mute");
   short = setting("short");
   private ctx?: AudioContext;
+  private stream?: HTMLAudioElement;
   private master?: GainNode;
   private music?: GainNode;
   private playing = true;
@@ -51,8 +52,29 @@ class AudioEngine {
       this.music.gain.value = 0.34;
       for (const file of __OVERRIDES__)
         if (file !== "music.mp3") void this.load(file);
-      void this.loadMusic();
+      if (/Android/i.test(navigator.userAgent)) {
+        // Stream long tracks instead of retaining a full stereo PCM buffer.
+        const player = (this.stream = new Audio(
+          __OVERRIDES__.includes("music.mp3")
+            ? "/audio/music.mp3"
+            : "/audio/gospel.mp3",
+        ));
+        player.loop = true;
+        ctx.createMediaElementSource(player).connect(this.music);
+        player.addEventListener(
+          "error",
+          () => {
+            if (this.stream === player) {
+              this.stream = undefined;
+              void this.loadMusic();
+            }
+          },
+          { once: true },
+        );
+        this.sync();
+      } else void this.loadMusic();
     }
+    if (this.stream?.paused) this.sync();
     if (this.ctx.state === "suspended") void this.ctx.resume().catch(() => {});
   }
   private async loadMusic() {
@@ -61,6 +83,11 @@ class AudioEngine {
     this.sync();
   }
   private sync() {
+    if (this.stream) {
+      if (!this.playing || this.muted || document.hidden) this.stream.pause();
+      else if (this.stream.paused) void this.stream.play().catch(() => {});
+      return;
+    }
     const ctx = this.ctx,
       buffer = this.clips.get("music.mp3") ?? this.clips.get("gospel.mp3");
     if (!ctx || !buffer) return;
@@ -128,7 +155,15 @@ class AudioEngine {
     }
   }
   effect(
-    name: "coin" | "slide" | "jump" | "trip" | "wrong" | "correct" | "caught",
+    name:
+      | "turn"
+      | "coin"
+      | "slide"
+      | "jump"
+      | "trip"
+      | "wrong"
+      | "correct"
+      | "caught",
   ) {
     const ctx = this.ctx;
     if (this.muted) return;
@@ -157,6 +192,8 @@ class AudioEngine {
       oscillator.stop(t + duration);
     };
     switch (name) {
+      case "turn":
+        break;
       case "coin":
         tone(1130, 1190, 0.14, 0.13);
         tone(1760, 1780, 0.22, 0.1, 0.048);
@@ -178,9 +215,10 @@ class AudioEngine {
         tone(157, 32, 0.45, 0.45);
         tone(83, 42, 0.29, 0.15, 0.068, "triangle");
     }
-    if (["trip", "caught", "slide"].includes(name)) {
+    if (["trip", "caught", "slide", "turn"].includes(name)) {
       const slide = name === "slide",
-        length = slide ? 0.34 : 0.2;
+        whoosh = name === "turn",
+        length = whoosh ? 0.155 : slide ? 0.34 : 0.2;
       const b = ctx.createBuffer(
           1,
           Math.round(length * ctx.sampleRate),
@@ -191,11 +229,19 @@ class AudioEngine {
         samples[i] =
           (Math.random() * 2 - 1) *
           Math.pow(1 - i / samples.length, 2) *
-          (slide ? 0.22 : 0.65);
+          (whoosh
+            ? 0.48 * Math.min(1, i / (b.length * 0.18))
+            : slide
+              ? 0.22
+              : 0.65);
       const noise = ctx.createBufferSource(),
         filter = ctx.createBiquadFilter();
       noise.buffer = b;
-      filter.frequency.setValueAtTime(slide ? 3600 : 1700, ctx.currentTime);
+      if (whoosh) filter.type = "bandpass";
+      filter.frequency.setValueAtTime(
+        whoosh ? 3400 : slide ? 3600 : 1700,
+        ctx.currentTime,
+      );
       filter.frequency.exponentialRampToValueAtTime(
         160,
         ctx.currentTime + length,

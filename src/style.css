@@ -939,3 +939,21 @@ button:focus-visible {
     left: 58%;
   }
 }
+.loading {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 18px;
+  background: #301c29;
+  color: #ffe4a5;
+  font-size: 24px;
+}
+.loading a {
+  font-size: 18px;
+  color: white;
+  padding: 13px;
+  text-decoration: underline;
+}

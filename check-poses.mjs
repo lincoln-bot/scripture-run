@@ -82,6 +82,77 @@ try {
       }
       return out;
     }
+    if (process.env.SHARP) {
+      await tick(0.1, "start");
+      for (const speed of [11.5, 21])
+        for (const [exit, side, tag] of [
+          [-1, -1, "left"],
+          [1, 1, "right"],
+          [0, -1, "teeL"],
+          [0, 1, "teeR"],
+        ]) {
+          const label = tag + Math.round(speed);
+          await p.setViewportSize(
+            speed === 21
+              ? { width: 480, height: 270 }
+              : { width: 270, height: 460 },
+          );
+          await p.evaluate(
+            ([speed, exit]) => {
+              const r = state.game.run;
+              r.turns.exit = exit;
+              for (
+                let i = 0;
+                i < 1400 && r.turns.at - r.distance > speed * 0.85;
+                i++
+              ) {
+                r.rows.forEach((row) => row.blocks.fill(null));
+                r.speed = speed;
+                r.advance(0.025);
+              }
+              r.speed = speed;
+            },
+            [speed, exit],
+          );
+          await tick(0.01, "", label + "-warn");
+          await tick(0.52);
+          if (exit)
+            await p.keyboard.press(side === 1 ? "ArrowRight" : "ArrowLeft");
+          else {
+            const c = await p.context().newCDPSession(p);
+            for (const [type, x] of [
+              ["touchStart", 130],
+              ["touchMove", 130 + 80 * side],
+              ["touchEnd", 0],
+            ])
+              await c.send("Input.dispatchTouchEvent", {
+                type,
+                touchPoints: x ? [{ x, y: 175 }] : [],
+              });
+            await c.detach();
+          }
+          await tick(0.05, "", label + "-plant");
+          assert.equal(
+            await p.evaluate(() => state.game.run.turns.choice),
+            side,
+          );
+          assert.ok(
+            await p.evaluate(
+              () => Math.abs(state.game.run.turns.cameraYaw) > 0,
+            ),
+          );
+          await tick(0.054, "", label + "-swing");
+          await tick(0.08, "", label + "-exit");
+          assert.ok(
+            await p.evaluate(
+              () => Math.abs(state.game.run.turns.cameraYaw) > 1.57,
+            ),
+          );
+          await tick(1.66);
+        }
+      await p.close();
+      continue;
+    }
     if (process.env.TURNS) {
       await tick(0.1, "start");
       for (const [exit, key, tag] of [
@@ -97,7 +168,7 @@ try {
           r.turns.exit = exit;
           for (
             let i = 0;
-            i < 500 && r.turns.at - r.distance > r.speed * 1.12;
+            i < 500 && r.turns.at - r.distance > r.speed * 0.86;
             i++
           ) {
             r.rows.forEach((row) => row.blocks.fill(null));
@@ -139,7 +210,7 @@ try {
           await tick(0.54, "", "miss-chase");
           assert.equal((await tick(0.32))[3], "quiz");
           await tick(1.51, "answer");
-          await tick(0.14, "", "auto");
+          await tick(0.07, "", "auto");
           assert.equal((await tick(0.21, "", "aligned"))[3], "countdown");
           assert.equal((await tick(1.51))[3], "running");
           await tick(0.24, "", "protected");

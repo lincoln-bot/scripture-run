@@ -12,17 +12,27 @@ const assets = {
   road: "cobblestone_floor_01",
 };
 export function useArt() {
+  const gl = useThree((s) => s.gl);
+  const software = "software" in gl;
+  const compact = software || /Android/i.test(navigator.userAgent);
+
   const maps = useTexture(
     [assets.walls, assets.road].flatMap((k) =>
-      ["diff", "nor_gl", "rough"].map(
-        (type) => "/art/" + k + "_" + type + ".webp",
+      (compact ? ["diff"] : ["diff", "nor_gl", "rough"]).map((type) =>
+        software
+          ? "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs="
+          : "/art/" + k + "_" + type + ".webp",
       ),
     ),
   );
   return useMemo(() => {
     function stone(i: number) {
-      const [map, normalMap, roughnessMap] = maps.slice(i, i + 3);
+      const [map, normalMap, roughnessMap] = maps.slice(
+        i,
+        i + (compact ? 1 : 3),
+      );
       for (const t of [map, normalMap, roughnessMap]) {
+        if (!t) continue;
         t.wrapS = t.wrapT = T.RepeatWrapping;
         t.anisotropy = 4;
         t.needsUpdate = true;
@@ -30,8 +40,8 @@ export function useArt() {
       map.colorSpace = T.SRGBColorSpace;
       const m = new T.MeshStandardMaterial({
         map,
-        normalMap,
-        roughnessMap,
+        normalMap: normalMap ?? null,
+        roughnessMap: roughnessMap ?? null,
         vertexColors: true,
         normalScale: new T.Vector2(0.68, 0.68),
       });
@@ -39,7 +49,7 @@ export function useArt() {
     }
     return {
       walls: stone(0),
-      paving: stone(3),
+      paving: stone(compact ? 1 : 3),
     };
   }, maps);
 }
@@ -206,7 +216,7 @@ export function Renderer({ game, low }: { game: Session; low: boolean }) {
       : "";
     if (frozen && last.current === key) return;
     last.current = key;
-    if (low) {
+    if (low || "software" in gl) {
       gl.render(scene, camera);
       return;
     }

@@ -94,7 +94,12 @@ test("busy sections have breaks and a continuous route at the cap", () => {
     if (row.blocks.every((k) => !k)) empty++;
     // Simulate a runner steering around junctions before aiming for the next obstacle.
     const lead = r.turns.at - r.distance;
-    if (lead > 0 && lead < c.maxSpeed * (c.turnWindow + c.turnBuffer)) {
+    if (
+      lead > 0 &&
+      row.z + c.hitDepth + 0.05 >= r.turns.at &&
+      !r.turns.choice
+    ) {
+      if (lead > c.maxSpeed * 0.3) r.advance(lead / c.maxSpeed - 0.3);
       r.input(r.turns.exit === -1 ? "left" : "right");
     }
     const open = !row.blocks.some(Boolean)

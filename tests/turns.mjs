@@ -32,7 +32,7 @@ for (const side of [-1, 1]) {
     () => {
       for (const exit of [side, 0]) {
         const r = approach(exit);
-        r.input(side === 1 ? "left" : "right");
+        if (exit !== 0) r.input(side === 1 ? "left" : "right");
         r.advance(0.597);
         r.input(action);
         r.input("jump");
@@ -72,7 +72,7 @@ test("wrong way or no input causes one impact, quiz, automatic turn, countdown a
     g.advance(c.stumble);
     assert.equal(g.phase, "quiz");
     g.answer(g.question.correctIndex);
-    g.advance(c.feedback + 0.1);
+    g.advance(c.feedback + 0.05);
     assert.ok(g.correcting);
     const mid = g.run.turns.recovery;
     assert.ok(mid > 0 && mid < g.run.turns.radius * 2);
@@ -80,10 +80,10 @@ test("wrong way or no input causes one impact, quiz, automatic turn, countdown a
     g.advance(5);
     assert.equal(g.run.turns.recovery, mid);
     g.pause(false);
-    g.advance(c.turnSeconds - 0.1);
+    g.advance(c.turnCamera - 0.05);
     assert.equal(g.phase, "countdown");
     assert.equal(g.run.turns.choice, exit || 1);
-    assert.ok(g.run.turns.center < distance);
+    assert.ok(g.run.turns.pivot < distance);
     g.advance(c.countdown);
     assert.equal(g.run.distance, distance);
     assert.equal(g.run.shield, 2);
@@ -105,7 +105,7 @@ test("a long course keeps clear margins, reachable turns and a bounded row pool"
   let passed = 0;
   for (let i = 0; i < 18000; i++) {
     const a = r.turns.at;
-    if (a > r.distance && a - r.distance < r.speed)
+    if (a > r.distance && a - r.distance < r.speed * c.turnReaction)
       r.input(r.turns.exit === -1 ? "left" : "right");
     for (const row of r.rows) {
       if (Math.abs(row.z - a) < c.turnClear)
@@ -127,7 +127,7 @@ test("a long course keeps clear margins, reachable turns and a bounded row pool"
 });
 
 test("coins can be collected across a curved junction without duplicate pickups", () => {
-  const r = approach(0, 1);
+  const r = approach(0, 0.85);
   const z = r.turns.at + 6;
   r.rows = [r.row(22, z)];
   r.input("right");
@@ -156,4 +156,45 @@ test("timeout on a missed turn still catches the runner and saves just once", ()
   g.advance(10);
   assert.equal(g.phase, "gameOver");
   assert.equal(writes, 1);
+});
+
+for (const speed of [c.startSpeed, c.maxSpeed])
+  for (const exit of [-1, 1, 0])
+    for (const side of exit ? [exit] : [-1, 1]) {
+      test(
+        "instant plant, separate heading and follow clocks " +
+          [speed, exit, side].join("/"),
+        () => {
+          const r = approach(exit);
+          r.speed = speed;
+          r.distance = r.turns.at - 0.25 * speed;
+          const d = r.distance;
+          r.input(side === 1 ? "right" : "left");
+          assert.equal(r.turns.plant, d);
+          r.advance(1 / 60);
+          assert.ok(
+            side * r.turns.runnerYaw > side * r.turns.cameraYaw &&
+              side * r.turns.cameraYaw > 0,
+          );
+          r.advance(c.turnSeconds - 1 / 60);
+          assert.ok(Math.abs(r.turns.runnerYaw - (side * Math.PI) / 2) < 1e-6);
+          assert.ok(Math.abs(r.turns.cameraYaw) < Math.PI / 2);
+          r.advance(c.turnCamera - c.turnSeconds);
+          assert.ok(Math.abs(r.turns.cameraYaw - (side * Math.PI) / 2) < 1e-6);
+          assert.ok(r.distance - d >= speed * c.turnCamera - 0.0001);
+          assert.equal(r.lane, 0);
+          assert.equal(r.x, 0);
+          assert.equal(r.turns.serial, 1);
+        },
+      );
+    }
+test("buffer fires automatically at the first allowed simulation step", () => {
+  const r = approach(-1, c.turnWindow + 0.1);
+  r.input("left");
+  r.advance(0.09);
+  assert.equal(r.turns.plant, null);
+  r.advance(0.02);
+  assert.equal(r.turns.serial, 1);
+  assert.equal(r.x, 0);
+  assert.ok(c.turnReaction >= 0.8);
 });
