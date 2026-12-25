@@ -1,5 +1,4 @@
 import { config as c } from "./config.ts";
-import { Turns } from "./turns.ts";
 export type Action = "left" | "right" | "jump" | "slide";
 export const kinds = ["barrel", "cart", "arch", "banner", "pillar"] as const;
 export type Kind = (typeof kinds)[number];
@@ -76,17 +75,7 @@ export function spacing(n: number) {
   );
 }
 export class Run {
-  turns = new Turns();
-  row(i: number, z?: number) {
-    const row = generate(i, z);
-    if (this.turns.clear(row.z)) {
-      row.blocks.fill(null);
-      row.arc = false;
-      row.trail = 1;
-    }
-    return row;
-  }
-  rows = Array.from({ length: 6 }, (_, i) => this.row(i));
+  rows = Array.from({ length: 6 }, (_, i) => generate(i));
   next = 6;
   farthest = this.rows[this.rows.length - 1].z;
   pickupY = 0;
@@ -104,19 +93,13 @@ export class Run {
   drop = 0;
   dropHeight = 0;
   shield = 0;
-  hit: Kind | "turn" | null = null;
+  hit: Kind | null = null;
   queue: { action: Action; left: number }[] = [];
   input(action: Action) {
-    if (
-      (action === "left" || action === "right") &&
-      this.turns.steer(action === "left" ? -1 : 1, this.distance, this.speed)
-    )
-      return;
     this.queue.push({ action, left: c.buffer });
   }
   act(action: Action) {
     if (action === "left" || action === "right") {
-      if (this.turns.turning) return true;
       if (this.move > 0) return false;
       this.from = this.x;
       this.lane = Math.max(
@@ -154,11 +137,6 @@ export class Run {
     this.shield = Math.max(0, this.shield - dt);
     this.speed = Math.min(c.maxSpeed, this.speed + c.acceleration * dt);
     this.distance += this.speed * dt;
-    if (!this.turns.update(this.distance, this.shield, dt, this.speed)) {
-      this.distance = this.turns.at;
-      this.hit = "turn";
-      return;
-    }
     this.move = Math.max(0, this.move - dt);
     if (this.move < 1e-9) this.move = 0;
     const t = 1 - this.move / c.laneSeconds;
@@ -185,7 +163,7 @@ export class Run {
         d = row.z - this.distance;
       if (d < -10) {
         this.farthest += spacing(this.next);
-        this.rows[i] = this.row(this.next++, this.farthest);
+        this.rows[i] = generate(this.next++, this.farthest);
         continue;
       }
       if (Math.abs(this.x - (row.trail - 1) * c.lane) < c.pickup) {

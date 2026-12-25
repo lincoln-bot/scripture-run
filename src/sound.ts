@@ -155,15 +155,7 @@ class AudioEngine {
     }
   }
   effect(
-    name:
-      | "turn"
-      | "coin"
-      | "slide"
-      | "jump"
-      | "trip"
-      | "wrong"
-      | "correct"
-      | "caught",
+    name: "coin" | "slide" | "jump" | "trip" | "wrong" | "correct" | "caught",
   ) {
     const ctx = this.ctx;
     if (this.muted) return;
@@ -192,8 +184,6 @@ class AudioEngine {
       oscillator.stop(t + duration);
     };
     switch (name) {
-      case "turn":
-        break;
       case "coin":
         tone(1130, 1190, 0.14, 0.13);
         tone(1760, 1780, 0.22, 0.1, 0.048);
@@ -215,10 +205,9 @@ class AudioEngine {
         tone(157, 32, 0.45, 0.45);
         tone(83, 42, 0.29, 0.15, 0.068, "triangle");
     }
-    if (["trip", "caught", "slide", "turn"].includes(name)) {
+    if (["trip", "caught", "slide"].includes(name)) {
       const slide = name === "slide",
-        whoosh = name === "turn",
-        length = whoosh ? 0.155 : slide ? 0.34 : 0.2;
+        length = slide ? 0.34 : 0.2;
       const b = ctx.createBuffer(
           1,
           Math.round(length * ctx.sampleRate),
@@ -229,19 +218,11 @@ class AudioEngine {
         samples[i] =
           (Math.random() * 2 - 1) *
           Math.pow(1 - i / samples.length, 2) *
-          (whoosh
-            ? 0.48 * Math.min(1, i / (b.length * 0.18))
-            : slide
-              ? 0.22
-              : 0.65);
+          (slide ? 0.22 : 0.65);
       const noise = ctx.createBufferSource(),
         filter = ctx.createBiquadFilter();
       noise.buffer = b;
-      if (whoosh) filter.type = "bandpass";
-      filter.frequency.setValueAtTime(
-        whoosh ? 3400 : slide ? 3600 : 1700,
-        ctx.currentTime,
-      );
+      filter.frequency.setValueAtTime(slide ? 3600 : 1700, ctx.currentTime);
       filter.frequency.exponentialRampToValueAtTime(
         160,
         ctx.currentTime + length,

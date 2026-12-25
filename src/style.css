@@ -903,42 +903,6 @@ button:focus-visible {
     font-size: 27px;
   }
 }
-.turnCue {
-  position: absolute;
-  top: calc(env(safe-area-inset-top) + 88px);
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 6px 18px;
-  border-radius: 10px;
-  border: 2px solid #dfaa4d;
-  color: #fff0c2;
-  background: #241831ec;
-  font:
-    bold 21px/1.2 "Barlow Condensed",
-    sans-serif;
-  box-shadow: 0 3px 10px #28102b44;
-  pointer-events: none;
-  white-space: nowrap;
-}
-.turnCue.open {
-  background: #084c4b;
-  color: #ffdc64;
-  border-color: #ffda72;
-}
-@media (orientation: landscape) and (min-width: 480px) {
-  .turnCue {
-    top: calc(env(safe-area-inset-top) + 16px);
-    left: 56%;
-  }
-}
-
-@media (orientation: landscape) and (max-width: 600px) {
-  .turnCue {
-    font-size: 16px;
-    padding: 6px 9px;
-    left: 58%;
-  }
-}
 .loading {
   position: fixed;
   inset: 0;

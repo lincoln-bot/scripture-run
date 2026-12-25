@@ -106,14 +106,6 @@ export class Session {
   get saved() {
     return this.question?.correctIndex === this.selected;
   }
-  get correcting() {
-    return (
-      this.phase === "quiz" &&
-      this.saved &&
-      this.run.turns.missed &&
-      this.remaining <= c.turnCamera
-    );
-  }
   get active() {
     return !this.paused && this.phase === "running";
   }
@@ -191,16 +183,10 @@ export class Session {
           row.z <= r.distance + c.clearAhead
         )
           row.blocks.fill(null);
-      if (r.hit === "turn") {
-        // The stumble has already brought the runner down to the apron.
-        r.drop = r.y = r.slide = 0;
-        r.air = -1;
-      }
       r.hit = null;
       r.queue.length = 0;
     }
-    this.remaining =
-      c.feedback + (this.saved && this.run.turns.missed ? c.turnCamera : 0);
+    this.remaining = c.feedback;
     this.notify();
     this.emit(this.saved ? "correct" : "wrong");
   }
@@ -216,12 +202,7 @@ export class Session {
       if (this.run.hit) this.crash();
       return;
     }
-    const correcting = this.correcting;
     this.remaining = Math.max(0, this.remaining - dt);
-    if (this.correcting) {
-      this.run.turns.recover(1 - this.remaining / c.turnCamera);
-      if (!correcting) this.notify();
-    }
     if (this.remaining > 1e-8) return;
     switch (this.phase) {
       case "stumbling":

@@ -12,7 +12,6 @@ export function shadeStreet(root: T.Group) {
     )
       return;
     const m = obj.material;
-    // Junction arrows animate their original material's opacity.
     if (m.transparent) return;
     let flat = materials.get(m);
     if (!flat) {

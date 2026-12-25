@@ -141,8 +141,8 @@ function Course({
     bankAngle = useRef(0);
   const chaseSide = useRef(-1),
     chaseX = useRef(0);
-  const turn = useRef(0);
-  const lastPlant = useRef(0);
+  const previewAngle = useRef(0);
+
   const roll = useRef(0);
   const lastRun = useRef(game.run);
   const quality = useRef({ frames: 0, total: 0 });
@@ -240,15 +240,7 @@ function Course({
     const picked = before.coins > coins;
     const calm = reduceMotion.matches;
     fx.counters(game.score, picked, dt, active);
-    if (reset) lastPlant.current = 0;
-    if (run.turns.serial !== lastPlant.current) {
-      lastPlant.current = run.turns.serial;
-      sound.effect("turn");
-      if (!calm && run.y === 0)
-        fx.dust.fire(run.x + run.turns.choice * 0.115, 0.045);
-    }
-    const bend = path.update(run.turns, d);
-
+    path.update(d);
     if (!calm) {
       if (before.landings !== landings) fx.dust.fire(run.x, 0.06);
       if (picked) fx.sparks.fire(run.x, run.pickupY);
@@ -314,48 +306,23 @@ function Course({
     camera.rotation.set(
       racing ? -c.pitch - crane * 0.104 : -0.145,
       0,
-      roll.current + shake * 0.14 + (calm ? 0 : bend * c.turnTilt),
+      roll.current + shake * 0.14,
     );
     scene.visible = !preview;
     if (preview) {
       camera.position.set(0, size.height < 550 ? 2.48 : 2.74, 7.25);
       camera.fov = 52;
       camera.rotation.x = -0.124;
-      turn.current += dt * 0.92;
+      previewAngle.current += dt * 0.92;
     }
     camera.updateProjectionMatrix();
 
-    const cue = document.getElementById("turn-cue");
-    if (cue) {
-      const turns = run.turns;
-      const left = (turns.at - d) / run.speed;
-      const open = left <= c.turnWindow || !!turns.choice;
-      cue.hidden =
-        left > c.turnReaction || turns.plant !== null || left < 0 || !active;
-      if (!cue.hidden) {
-        const arrows =
-          turns.choice === 1
-            ? "RIGHT ✓"
-            : turns.choice === -1
-              ? "✓ LEFT"
-              : turns.exit === 1
-                ? "RIGHT →"
-                : turns.exit === -1
-                  ? "← LEFT"
-                  : "← EITHER →";
-        const label = (open ? "" : "Ahead · ") + arrows;
-        if (cue.textContent !== label) cue.textContent = label;
-        cue.classList.toggle("open", open);
-      }
-    }
     tokens.count = 0;
     rows.forEach(({ group, props }, i) => {
       const row = run.rows[i];
       const gap = d - row.z;
-      path.place(group, row.z, 0, 0);
-      group.visible =
-        gap > (art.compact ? -47 : -69) &&
-        (row.z < run.turns.center || run.turns.plant !== null);
+      group.position.z = gap;
+      group.visible = gap > (art.compact ? -47 : -69);
       props.forEach((lane, j) =>
         lane.forEach((m, k) => (m.visible = row.blocks[j] === kinds[k])),
       );
@@ -364,15 +331,12 @@ function Course({
           z = gap + lead;
         if (row.coins & (1 << j) || z > 6 || z < (art.compact ? -43 : -63))
           continue;
-        const at = row.z - lead;
-        if (at >= run.turns.at && run.turns.plant === null) continue;
-        path.place(
-          transform,
-          at,
+        transform.position.set(
           (row.trail - 1) * c.lane,
           c.coinHeight + coinLift(row, lead) + 0.052 * Math.sin(time * 3 + j),
+          z,
         );
-        transform.rotation.y += time * 3.4 + j * 0.36;
+        transform.rotation.y = time * 3.4 + j * 0.36;
         transform.updateMatrix();
         tokens.setMatrixAt(tokens.count++, transform.matrix);
       }
@@ -408,10 +372,8 @@ function Course({
       0,
     );
     hero.body.rotation.y = preview
-      ? Math.PI + Math.sin(turn.current) * 0.65
+      ? Math.PI + Math.sin(previewAngle.current) * 0.65
       : 0;
-    if (!preview)
-      hero.body.rotation.y = run.turns.cameraYaw - run.turns.runnerYaw;
     hero.body.scale.setScalar(preview ? (size.height < 550 ? 1.38 : 1.55) : 1);
 
     if (reset) {
@@ -426,12 +388,11 @@ function Course({
       direction ? 24 : 13,
       dt,
     );
-    hero.body.rotation.z = bankAngle.current - bend * 0.26;
+    hero.body.rotation.z = bankAngle.current;
     if (active && run.landings !== landings) landing.current = 0.14;
     else landing.current = Math.max(0, landing.current - dt);
-    const motion = game.correcting
-      ? "run"
-      : phase === "caught" || phase === "gameOver"
+    const motion =
+      phase === "caught" || phase === "gameOver"
         ? "caught"
         : phase === "stumbling" || phase === "quiz"
           ? "stumble"
@@ -459,14 +420,8 @@ function Course({
         : phase === "stumbling"
           ? c.stumble - remaining
           : undefined;
-    if (phase !== "quiz" || game.correcting)
-      hero.animate(
-        motion,
-        dt,
-        run.speed,
-        game.correcting ? d + run.turns.recovery : d,
-        impactTime ?? pose,
-      );
+    if (phase !== "quiz")
+      hero.animate(motion, dt, run.speed, d, impactTime ?? pose);
     shadow.position.set(run.x, 0.037, 0);
     shadow.material.opacity = (low ? 0.35 : 0.17) / (1 + run.y);
 
@@ -506,7 +461,7 @@ function Course({
       );
       giant.body.rotation.y =
         side * (humanoid ? 0.35 + 0.51 * grab : (wave ? 0.36 : 0.57) * grab);
-      if (phase !== "quiz" || game.correcting)
+      if (phase !== "quiz")
         giant.animate(
           phase === "caught"
             ? "caught"
@@ -523,7 +478,7 @@ function Course({
     if (bar && selected === null)
       bar.style.transform = "scaleX(" + remaining / c.quiz + ")";
     const shield = document.getElementById("shield");
-    if (shield) shield.hidden = run.shield <= 0 || !!(cue && !cue.hidden);
+    if (shield) shield.hidden = run.shield <= 0;
     for (const [id, val] of [
       ["distance", Math.floor(d)],
       ["coins", phase === "menu" ? game.bank : run.coins],
@@ -843,7 +798,6 @@ function App() {
           </button>
         )}
       </header>
-      {playing && <div className="turnCue" id="turn-cue" hidden />}
       {diagnostics && playing && <output id="performance">fps …</output>}
       {playing && (
         <div id="shield" hidden={run.shield <= 0} className="notice">
@@ -914,10 +868,10 @@ function App() {
                 <kbd>↓</kbd> Slide
               </div>
             </div>
-            <div className="swipe">← → Dodge or turn · ↑ Jump · ↓ Slide</div>
+            <div className="swipe">← → Change lanes · ↑ Jump · ↓ Slide</div>
           </footer>
         </section>
-      ) : phase === "quiz" && q && !game.correcting ? (
+      ) : phase === "quiz" && q ? (
         <div className="veil">
           <article className="card" aria-live="polite">
             <div className="label">
