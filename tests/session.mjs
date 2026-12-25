@@ -184,3 +184,33 @@ test("review sheet matches all 40 distinct questions and references", async () =
     assert.ok(review.includes(expected), expected);
   }
 });
+test("legacy balances, prices, ownership and selection persist with the run deposit", () => {
+  const s = storage();
+  s.setItem(totalsKey, JSON.stringify({ coins: 3000, high: 400 }));
+  const g = new Session(s);
+  assert.equal(g.runner.name, "David");
+  for (const [name, balance] of [
+    ["Samson", 2500],
+    ["Daniel", 1500],
+    ["Jonah", 0],
+  ]) {
+    assert.ok(g.choose(name));
+    assert.ok(g.choose(name));
+    assert.equal(g.bank, balance);
+  }
+  assert.equal(g.choose("Invalid"), false);
+  g.start();
+  assert.equal(g.choose("David"), false);
+  g.advance(1);
+  g.answer((ask(g) + 1) % 4);
+  g.advance(c.feedback);
+  g.advance(c.caught);
+  const fresh = new Session(s);
+  assert.equal(fresh.runner.name, "Jonah");
+  assert.equal(fresh.unlocked.size, 4);
+  assert.equal(fresh.high, 400);
+  assert.equal(fresh.bank, g.run.coins);
+  const empty = new Session(storage());
+  assert.equal(empty.choose("Samson"), false);
+  assert.equal(empty.runner.name, "David");
+});

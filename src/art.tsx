@@ -4,16 +4,14 @@ import { useGLTF, useTexture } from "@react-three/drei";
 import * as T from "three";
 import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 import { config } from "./config";
+import type { Runner } from "./roster";
 import type { Session } from "./session";
 
 const assets = {
-  david: "/art/David.glb",
-  goliath: "/art/Goliath.glb",
   walls: "sandstone_blocks_05",
   road: "cobblestone_floor_01",
 };
 export function useArt() {
-  const [david, goliath] = useGLTF([assets.david, assets.goliath]);
   const maps = useTexture(
     [assets.walls, assets.road].flatMap((k) =>
       ["diff", "nor_gl", "rough"].map(
@@ -40,21 +38,38 @@ export function useArt() {
       return m;
     }
     return {
-      hero: actor(david, 0.89),
-      giant: actor(goliath, 1.1),
       walls: stone(0),
       paving: stone(3),
     };
-  }, [david, goliath, ...maps]);
+  }, maps);
+}
+
+export function usePair(runner: Runner) {
+  const [hero, chaser] = useGLTF([
+    "/art/" + runner.name + ".glb",
+    "/art/" + runner.asset + ".glb",
+  ]);
+  return useMemo(
+    () => ({
+      hero: actor(hero, 0.89),
+      giant: actor(
+        chaser,
+        runner.asset === "Goliath" ? 1.1 : 1,
+        runner.asset === "Goliath",
+      ),
+    }),
+    [hero, chaser, runner],
+  );
 }
 type Motion = "idle" | "run" | "slide" | "jump" | "caught" | "stumble";
 function actor(
   model: { scene: T.Group; animations: T.AnimationClip[] },
   scale: number,
+  forward = true,
 ) {
   const body = new T.Group();
   const rig = model.scene;
-  rig.rotation.y = Math.PI;
+  rig.rotation.y = forward ? Math.PI : 0;
   rig.scale.setScalar(scale);
   rig.traverse((m) => {
     if (m instanceof T.Mesh) {

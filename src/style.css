@@ -447,3 +447,335 @@ h2 {
   min-height: 44px;
   padding: 4px 12px;
 }
+/* Sandstone inlays and hammered brass trim */
+main {
+  --gilt: #ffd381;
+  --stone:
+    linear-gradient(155deg, #352139ea, #281829f7),
+    url("/art/sandstone_blocks_05_diff.webp") center/360px;
+}
+header {
+  z-index: 3;
+  left: max(3%, env(safe-area-inset-left));
+  right: max(3%, env(safe-area-inset-right));
+  top: max(14px, env(safe-area-inset-top));
+}
+.round,
+.choose,
+.stat,
+.card {
+  background: var(--stone);
+  border: 1.5px solid #e5ae6e;
+  box-shadow:
+    inset 0 2px #ffd68335,
+    inset 0 -4px #1a0a1b70,
+    0 3px 9px #3b10283b;
+}
+.round,
+.choose {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--gilt);
+  min-height: 48px;
+  border-radius: 15px;
+}
+.round {
+  width: 48px;
+  flex: none;
+}
+.stat {
+  height: 42px;
+  padding: 0 13px;
+  border-radius: 12px;
+  min-width: 64px;
+  font-variant-numeric: tabular-nums;
+}
+.stat svg {
+  width: 20px;
+  color: var(--gilt);
+}
+.choose {
+  font-size: 20px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 0 16px 0 22px;
+  gap: 12px;
+  margin-top: 2vh;
+  color: #fff5cf;
+  border-radius: 28px;
+}
+.choose svg {
+  color: var(--gilt);
+}
+.title {
+  top: max(6%, 26px);
+}
+.ornament {
+  font-family: serif;
+}
+.card {
+  border: 2px solid var(--gilt);
+  box-shadow:
+    inset 0 0 0 5px #2a1225,
+    inset 0 0 0 6px #ffbd5a55,
+    0 18px 44px #17081f88;
+}
+.veil {
+  z-index: 5;
+}
+.settings strong {
+  margin-left: auto;
+  color: var(--gilt);
+}
+.settings p {
+  margin: 15px auto;
+  font-size: 17px;
+  color: #e8c5a4;
+}
+.settings .option {
+  font-size: 21px;
+}
+.settings h2 {
+  font-family: Cinzel;
+  margin: 8px 0;
+  color: #ffda90;
+}
+.studio {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(
+      ellipse 24vh 3.7vh at 50% 77%,
+      #ffcf845c 0 95%,
+      #ffe5a1 96%,
+      #70472a 98%,
+      transparent 100%
+    ),
+    radial-gradient(ellipse at 50% 48%, #e3984b88, #401f31c9 52%, #201321 94%),
+    url("/art/sandstone_blocks_05_diff.webp") center / 480px;
+}
+.gallery {
+  background: linear-gradient(transparent 67%, #251425da 100%);
+}
+.gallery .title {
+  top: max(9%, 74px);
+}
+.gallery .prev,
+.gallery .next {
+  position: absolute;
+  top: 47%;
+  border-radius: 50%;
+}
+.prev {
+  right: calc(50% + min(32vw, 28vh));
+}
+.next {
+  left: calc(50% + min(32vw, 28vh));
+}
+.pursuit,
+.needed {
+  color: #ffe3ad;
+  font-size: clamp(17px, 2.5vh, 24px);
+  letter-spacing: 0.06em;
+  text-shadow: 0 2px 3px #301325;
+  margin-top: 1vh;
+}
+.diamonds {
+  display: flex;
+  gap: 16px;
+  justify-content: center;
+  margin: 0 0 2.5vh;
+}
+.diamonds span {
+  height: 10px;
+  width: 10px;
+  border: 1px solid var(--gilt);
+  transform: rotate(45deg);
+}
+.diamonds .lit {
+  background: var(--gilt);
+  box-shadow: 0 0 10px #ffb02d;
+}
+.selectRunner:disabled span {
+  background: #473344;
+  color: #ffdfa3;
+  box-shadow: inset 0 -4px #240e23;
+}
+.start:disabled {
+  cursor: default;
+  transform: none;
+  filter: none;
+}
+button:focus-visible {
+  outline: 3px solid white;
+  outline-offset: 3px;
+}
+@media (max-aspect-ratio: 1/1) {
+  .title {
+    top: max(calc(env(safe-area-inset-top) + 62px), 11%);
+  }
+  .gallery .title {
+    top: max(calc(env(safe-area-inset-top) + 62px), 11%);
+  }
+  h1 {
+    font-size: min(10.2vw, 8vh);
+  }
+  .gallery h1 {
+    font-size: min(13vw, 7vh);
+  }
+}
+@media (max-width: 540px) {
+  header {
+    gap: 5px !important;
+  }
+  .stat {
+    padding: 0 8px;
+    min-width: 0;
+    gap: 5px;
+    height: 39px;
+    font-size: 17px;
+  }
+  .stat i {
+    width: 18px;
+    height: 18px;
+  }
+  .round {
+    width: 44px;
+    min-height: 44px;
+  }
+}
+@media (max-width: 359px) {
+  .stat {
+    font-size: 15px;
+    padding: 0 5px;
+    gap: 3px;
+  }
+  .gallery .prev {
+    left: 8px;
+  }
+  .gallery .next {
+    right: 8px;
+    left: auto;
+  }
+}
+@media (max-height: 560px) {
+  .title,
+  .gallery .title {
+    top: 3%;
+  }
+  .choose,
+  .round {
+    min-height: 44px;
+  }
+  .choose {
+    font-size: 16px;
+    margin-top: 1vh;
+  }
+  .stat {
+    height: 35px;
+  }
+  .gallery .title h1 {
+    font-size: 8vh;
+  }
+  .gallery .diamonds {
+    margin-bottom: 1.6vh;
+  }
+  .settings .option {
+    width: 100%;
+    display: flex;
+  }
+  .settings p {
+    margin: 6px auto;
+  }
+  .gallery .needed,
+  .pursuit {
+    font-size: 15px;
+    margin-top: 3px;
+  }
+  .gallery .start span {
+    gap: 7px;
+    font-size: 19px;
+  }
+}
+@media (max-height: 700px) and (orientation: portrait) {
+  .title {
+    top: 12%;
+  }
+  .gallery .title {
+    top: 12%;
+  }
+  footer {
+    bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  .keys,
+  .swipe {
+    font-size: 14px;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .gallery .title {
+    top: 14%;
+  }
+  .gallery .title h1 {
+    font-size: 9vh;
+  }
+  .gallery .diamonds {
+    display: none;
+  }
+  .gallery footer {
+    bottom: max(6px, env(safe-area-inset-bottom));
+  }
+  .gallery .needed {
+    margin-top: 0;
+  }
+  .studio {
+    background-position:
+      center -3vh,
+      center,
+      center;
+  }
+  .title {
+    top: 14%;
+  }
+}
+@media (max-height: 620px) and (orientation: portrait) {
+  .gallery .title {
+    top: 11%;
+  }
+  .gallery .ornament {
+    display: none;
+  }
+  .gallery .diamonds {
+    margin-bottom: 1vh;
+  }
+  .gallery .needed {
+    font-size: 15px;
+  }
+  .gallery .start {
+    height: 48px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  section,
+  .veil,
+  .call,
+  .notice {
+    animation: none;
+  }
+  button {
+    transition: none;
+  }
+}
+#performance {
+  position: absolute;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  right: max(14px, env(safe-area-inset-right));
+  padding: 6px 9px;
+  background: #231222cc;
+  color: #ffedc9;
+  font-size: 15px;
+  border-radius: 8px;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}

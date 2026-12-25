@@ -1,0 +1,164 @@
+import { remember, sound } from "./sound";
+import { runners, type Runner } from "./roster";
+import type { Session } from "./session";
+const paths = {
+  volume: "M3 9h4l5-4v14l-5-4H3z M16 8q4 4 0 8 M19 4q7 8 0 16",
+  mute: "M3 9h4l5-4v14l-5-4H3z M16 9l6 6 M22 9l-6 6",
+  settings:
+    "M4 6h5m4 0h7M4 12h9m4 0h3M4 18h3m4 0h9 M9 4h4v4H9z M13 10h4v4h-4z M7 16h4v4H7z",
+  next: "M9 5l7 7-7 7",
+  prev: "M15 5l-7 7 7 7",
+  back: "M19 12H5m6-6-6 6 6 6",
+  people:
+    "M16 20a6 6 0 0 0-12 0 M14 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M17 5q5 4 0 7m0 3q4 1 4 5",
+  trophy:
+    "M7 4h10v6a5 5 0 0 1-10 0z M7 6H3q0 6 4 6m10-6h4q0 6-4 6m-5 3v5m-4 0h8",
+  close: "M6 6l12 12M6 18 18 6",
+  lock: "M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3m-4 4v3",
+};
+export function Icon({ name }: { name: keyof typeof paths }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="23"
+      height="23"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinejoin="round"
+      strokeLinecap="round"
+      aria-hidden
+    >
+      <path d={paths[name]} />
+    </svg>
+  );
+}
+export function Gallery({
+  runner,
+  move,
+  close,
+  game,
+}: {
+  runner: Runner;
+  move: (d: number) => void;
+  close: () => void;
+  game: Session;
+}) {
+  const owned = game.unlocked.has(runner.name),
+    short = runner.cost - game.bank;
+  return (
+    <section className="gallery absolute inset-0 text-center">
+      <div className="title">
+        <div className="ornament">✦</div>
+        <h1>{runner.name}</h1>
+        <div className="pursuit">Chased by {runner.chaser}</div>
+      </div>
+      <button
+        aria-label="Previous runner"
+        className="round prev"
+        onClick={() => move(-1)}
+      >
+        <Icon name="prev" />
+      </button>
+      <button
+        aria-label="Next runner"
+        className="round next"
+        onClick={() => move(1)}
+      >
+        <Icon name="next" />
+      </button>
+      <footer className="absolute w-full">
+        <div className="diamonds">
+          {runners.map((r) => (
+            <span key={r.name} className={runner === r ? "lit" : ""} />
+          ))}
+        </div>
+        <button
+          className="start selectRunner"
+          disabled={!owned && short > 0}
+          onClick={() => {
+            if (game.choose(runner.name)) close();
+          }}
+        >
+          <span>
+            {owned ? (
+              game.runner === runner ? (
+                "Selected"
+              ) : (
+                "Select runner"
+              )
+            ) : (
+              <>
+                <Icon name="lock" />
+                Unlock <i />
+                {runner.cost}
+              </>
+            )}
+          </span>
+        </button>
+        <div className="needed">
+          {owned
+            ? "Unlocked"
+            : short > 0
+              ? short + " more coins needed"
+              : "Unlock and select this runner"}
+        </div>
+      </footer>
+    </section>
+  );
+}
+export function Settings({
+  low,
+  flip,
+  close,
+  muted,
+  mute,
+  refresh,
+  capable,
+}: {
+  low: boolean;
+  flip: () => void;
+  close: () => void;
+  muted: boolean;
+  mute: () => void;
+  refresh: () => void;
+  capable: boolean;
+}) {
+  return (
+    <div className="veil">
+      <article className="card settings" role="dialog" aria-label="Settings">
+        <div className="flex justify-between items-center">
+          <h2>Settings</h2>
+          <button className="round" aria-label="Close settings" onClick={close}>
+            <Icon name="close" />
+          </button>
+        </div>
+        <button className="option" onClick={mute}>
+          Sound<strong>{muted ? "Off" : "On"}</strong>
+        </button>
+        <button
+          className="option"
+          onClick={() => {
+            sound.short = !sound.short;
+            remember("short", sound.short);
+            refresh();
+            sound.say();
+          }}
+        >
+          Trip voice<strong>{sound.short ? "Jesus!" : "Lord, help me!"}</strong>
+        </button>
+        <button className="option quality" disabled={!capable} onClick={flip}>
+          Graphics<strong>{low ? "Low" : "High"}</strong>
+        </button>
+        <p>
+          {low
+            ? "Lower resolution, contact shadows and fewer effects."
+            : "Detailed shadows, golden dust and bloom."}
+        </p>
+        <button className="menu" onClick={close}>
+          Done
+        </button>
+      </article>
+    </div>
+  );
+}

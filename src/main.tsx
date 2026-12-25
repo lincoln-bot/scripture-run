@@ -6,19 +6,26 @@ import { create } from "zustand";
 import * as T from "three";
 import { config as c } from "./config";
 import { kinds, type Action } from "./game";
-import { useArt, Renderer, dust } from "./art";
+import { Icon, Gallery, Settings } from "./interface";
+import { runners, type Runner } from "./roster";
+import { sound, remember } from "./sound";
+import { usePair, useArt, Renderer, dust } from "./art";
 import { town, road, coin, obstacle } from "./models";
 import "@fontsource/cinzel/latin-900.css";
 import "@fontsource/barlow-condensed/latin-700.css";
 import "./style.css";
 import { Session } from "./session";
+const diagnostics = new URLSearchParams(location.search).get("perf") === "1";
 const useGame = create(() => ({ revision: 0 }));
 const game = new Session(
   {
     getItem: (key) => localStorage.getItem(key),
     setItem: (key, value) => localStorage.setItem(key, value),
   },
-  (name) => window.dispatchEvent(new Event(name)),
+  (name) => {
+    sound.effect(name);
+    window.dispatchEvent(new Event(name));
+  },
   () => useGame.setState((s) => ({ revision: s.revision + 1 })),
 );
 let previous = performance.now();
@@ -34,7 +41,7 @@ function answer(index: number) {
   previous = now;
   game.answer(index);
 }
-function world({ hero, giant, paving, walls }: ReturnType<typeof useArt>) {
+function world({ paving, walls }: ReturnType<typeof useArt>) {
   const scene = new T.Group();
   const tiles = road(paving),
     houses = town(walls);
@@ -58,7 +65,7 @@ function world({ hero, giant, paving, walls }: ReturnType<typeof useArt>) {
   tokens.frustumCulled = false;
   const transform = new T.Object3D();
   scene.add(motes, tokens);
-  scene.add(giant.body);
+
   const rows = game.run.rows.map(() => {
     const group = new T.Group();
     const props = [0, 1, 2].map((i) =>
@@ -72,11 +79,9 @@ function world({ hero, giant, paving, walls }: ReturnType<typeof useArt>) {
     scene.add(group);
     return { group, props };
   });
-  scene.add(hero.body, shadow, ...roads, ...towns);
+  scene.add(shadow, ...roads, ...towns);
   return {
     scene,
-    giant,
-    hero,
     shadow,
     roads,
     towns,
@@ -86,28 +91,76 @@ function world({ hero, giant, paving, walls }: ReturnType<typeof useArt>) {
     transform,
   };
 }
-function Course({ low }: { low: boolean }) {
+function Course({
+  low,
+  runner,
+  preview,
+}: {
+  low: boolean;
+  runner: Runner;
+  preview: boolean;
+}) {
+  const { hero, giant } = usePair(runner);
+  const turn = useRef(0);
+  const quality = useRef({ frames: 0, total: 0 });
+  const meter = useRef({ frames: 0, total: 0 });
+
   const art = useArt();
-  const {
-    scene,
-    giant,
-    hero,
-    shadow,
-    roads,
-    towns,
-    rows,
-    motes,
-    tokens,
-    transform,
-  } = useMemo(() => world(art), [art]);
+  const { scene, shadow, roads, towns, rows, motes, tokens, transform } =
+    useMemo(() => world(art), [art]);
   const cam = useRef<T.PerspectiveCamera>(null!);
-  useFrame(({ size }) => {
+  useFrame(({ size, setDpr, viewport }) => {
     const now = performance.now();
     const elapsed = Math.max(0, (now - previous) / 1000);
     previous = now;
     if (document.hidden || game.paused) return;
     const dt = Math.min(0.1, elapsed);
+    const before = game.run;
+    const coins = before.coins,
+      air = before.air,
+      slide = before.slide;
+    if (game.active) {
+      if (diagnostics) {
+        const sample = meter.current;
+        sample.total += elapsed;
+        sample.frames++;
+        if (sample.total >= 1) {
+          const output = document.getElementById("performance");
+          if (output)
+            output.textContent =
+              Math.round(sample.frames / sample.total) +
+              " fps · " +
+              viewport.dpr.toFixed(2) +
+              "×";
+          sample.frames = sample.total = 0;
+        }
+      }
+      const stats = quality.current;
+      stats.frames++;
+      stats.total += elapsed;
+      if (stats.frames >= 90) {
+        const average = stats.total / stats.frames;
+        const min = low ? 0.72 : 0.85,
+          max = low ? 1 : Math.min(window.devicePixelRatio, 1.5);
+        const next = Math.max(
+          min,
+          Math.min(
+            max,
+            viewport.dpr +
+              (average > 0.023 ? -0.15 : average < 0.0175 ? 0.05 : 0),
+          ),
+        );
+        if (next !== viewport.dpr) setDpr(next);
+        stats.total = 0;
+        stats.frames = 0;
+      }
+    }
+    if (!game.active) meter.current.frames = meter.current.total = 0;
     game.advance(game.active ? dt : elapsed);
+    if (before.coins > coins) sound.effect("coin");
+    if (air < 0 && before.air >= 0) sound.effect("jump");
+    if (before.slide > slide) sound.effect("slide");
+
     const { run, phase, remaining, selected } = game;
     const active = game.active;
     const d = run.distance,
@@ -133,6 +186,13 @@ function Course({ low }: { low: boolean }) {
     camera.position.y = c.cameraHeight + portrait * 0.68 + run.y * 0.09;
     camera.position.z = c.cameraBack + portrait * 0.88;
     camera.rotation.x = -c.pitch;
+    scene.visible = !preview;
+    if (preview) {
+      camera.position.set(0, size.height < 550 ? 2.48 : 2.74, 7.25);
+      camera.fov = 52;
+      camera.rotation.x = -0.124;
+      turn.current += dt * 0.92;
+    }
     camera.updateProjectionMatrix();
     roads.forEach((m, i) => (m.position.z = (d % 24) + 12 - i * 24));
     towns.forEach((m, i) => {
@@ -176,6 +236,11 @@ function Course({ low }: { low: boolean }) {
     pos.needsUpdate = true;
     motes.frustumCulled = false;
     hero.body.position.set(run.x, run.y, 0);
+    hero.body.rotation.y = preview
+      ? Math.PI + Math.sin(turn.current) * 0.65
+      : 0;
+    hero.body.scale.setScalar(preview ? (size.height < 550 ? 1.38 : 1.55) : 1);
+
     hero.body.rotation.z = -(run.lane * c.lane - run.x) * 0.095;
     const motion =
       phase === "caught" || phase === "gameOver"
@@ -190,15 +255,16 @@ function Course({ low }: { low: boolean }) {
                 ? "jump"
                 : "run";
     hero.animate(motion, dt, run.speed);
-    giant.animate(
-      phase === "caught"
-        ? "caught"
-        : active || phase === "stumbling"
-          ? "run"
-          : "idle",
-      dt,
-      run.speed,
-    );
+    if (phase !== "menu")
+      giant.animate(
+        phase === "caught"
+          ? "caught"
+          : active || phase === "stumbling"
+            ? "run"
+            : "idle",
+        dt,
+        run.speed,
+      );
     shadow.position.set(run.x, 0.037, 0);
     shadow.material.opacity = (low ? 0.35 : 0.17) / (1 + run.y);
     const stumble = phase === "stumbling" ? 1 - remaining / c.stumble : 0;
@@ -216,7 +282,8 @@ function Course({ low }: { low: boolean }) {
               : 1
             : 0;
     giant.body.visible = phase !== "menu" && phase !== "gameOver";
-    const scale = 0.73 - portrait * 0.18;
+    const custom = runner.asset !== "Goliath";
+    const scale = custom ? 0.65 - portrait * 0.19 : 0.73 - portrait * 0.18;
     const tan = Math.tan((camera.fov * Math.PI) / 360);
     const gap =
       (camera.position.y - scale * 2.68) /
@@ -225,18 +292,27 @@ function Course({ low }: { low: boolean }) {
     giant.body.scale.setScalar(T.MathUtils.lerp(scale, 1, approach));
     giant.body.position.set(
       T.MathUtils.lerp(
-        camera.position.x -
-          Math.min(1.65, ((gap * tan * size.width) / size.height) * 0.52) +
+        camera.position.x +
+          (custom
+            ? 0
+            : -Math.min(
+                1.65,
+                ((gap * tan * size.width) / size.height) * 0.52,
+              )) +
           run.x * 0.06,
         run.x * 0.73 - 0.36,
         approach,
       ),
       Math.abs(Math.sin(chase)) * 0.058,
-      T.MathUtils.lerp(camera.position.z - gap, 1.05, approach),
+      T.MathUtils.lerp(
+        camera.position.z - gap - (runner.name === "Samson" ? 0.16 : 0),
+        custom ? 2 : 1.05,
+        approach,
+      ),
     );
-    giant.body.rotation.y = -0.18;
+    giant.body.rotation.y = custom ? 0 : -0.18;
     if (phase === "caught" && game.revives < c.maxRevives)
-      giant.body.position.z = 1.05 - caught * 0.52;
+      giant.body.position.z = (custom ? 2 : 1.05) - caught * 0.52;
     const bar = document.getElementById("bar");
     if (bar && selected === null)
       bar.style.transform = "scaleX(" + remaining / c.quiz + ")";
@@ -279,6 +355,8 @@ function Course({ low }: { low: boolean }) {
         color="#ffe4d9"
       />
       <primitive object={scene} />
+      <primitive object={hero.body} />
+      <primitive object={giant.body} />
       <Renderer low={low} game={game} />
     </>
   );
@@ -304,9 +382,35 @@ function App() {
   });
 
   useGame();
+  const [panel, show] = React.useState<"settings" | "gallery" | null>(null);
+  const [index, setIndex] = React.useState(0);
+  const [capable, capability] = React.useState(true);
+  const preview = panel === "gallery";
+  const runner = preview ? runners[index] : game.runner;
+  const move = (d: number) =>
+    setIndex((i) => (i + d + runners.length) % runners.length);
+  const refresh = () => useGame.setState((s) => ({ revision: s.revision + 1 }));
+  const mute = () => {
+    sound.mute();
+    refresh();
+  };
+  const close = () => show(null);
+
   const { phase, paused, question: q, selected, run } = game;
   const ready = phase === "menu",
     playing = game.active;
+  useEffect(() => {
+    sound.state(phase, paused);
+  }, [phase, paused]);
+  useEffect(() => {
+    const unlock = () => sound.unlock();
+    window.addEventListener("pointerdown", unlock, { passive: true });
+    window.addEventListener("keydown", unlock);
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+    };
+  }, []);
   const touch = useRef<number[] | null>(null);
   useEffect(() => {
     touch.current = null;
@@ -314,6 +418,18 @@ function App() {
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (e.repeat) return;
+      if (panel) {
+        if (e.code === "Escape") close();
+        if (preview && e.code === "ArrowLeft") move(-1);
+        if (preview && e.code === "ArrowRight") move(1);
+        return;
+      }
+      if (
+        (e.code === "Enter" || e.code === "Space") &&
+        e.target instanceof HTMLButtonElement &&
+        e.target.matches(":focus-visible")
+      )
+        return;
       if (game.paused) {
         if (["Escape", "KeyP", "Space", "Enter"].includes(e.code)) {
           e.preventDefault();
@@ -361,7 +477,7 @@ function App() {
       window.removeEventListener("keydown", key);
       window.removeEventListener("blur", blur);
     };
-  }, []);
+  }, [panel]);
 
   return (
     <main
@@ -369,13 +485,22 @@ function App() {
       data-phase={phase}
       className="fixed inset-0 overflow-hidden select-none"
       onPointerDown={(e) => {
-        if (playing) touch.current = [e.clientX, e.clientY];
+        if (
+          (playing || preview) &&
+          !(e.target as HTMLElement).closest("button")
+        )
+          touch.current = [e.clientX, e.clientY];
       }}
       onPointerMove={(e) => {
-        if (!playing || !touch.current) return;
+        if ((!playing && !preview) || !touch.current) return;
         const x = e.clientX - touch.current[0],
           y = e.clientY - touch.current[1];
         if (Math.max(Math.abs(x), Math.abs(y)) < c.swipePixels) return;
+        if (preview) {
+          if (Math.abs(x) > Math.abs(y)) move(x < 0 ? 1 : -1);
+          touch.current = null;
+          return;
+        }
         game.input(
           Math.abs(x) > Math.abs(y)
             ? x > 0
@@ -390,76 +515,125 @@ function App() {
       onPointerUp={() => (touch.current = null)}
       onPointerCancel={() => (touch.current = null)}
     >
-      <div className="sky" />
+      <div className={preview ? "studio" : "sky"} />
       <Canvas
         shadows={low ? false : "percentage"}
         dpr={low ? 1 : [1, 1.5]}
         gl={{ alpha: true, antialias: false }}
         onCreated={({ gl }) => {
-          if (!gl.extensions.has("EXT_color_buffer_float")) setLow(true);
+          if (!gl.extensions.has("EXT_color_buffer_float")) {
+            capability(false);
+            setLow(true);
+          }
         }}
       >
-        <Course low={low} />
+        <Course low={low} runner={runner} preview={preview} />
       </Canvas>
       <header className="absolute flex items-center gap-2">
+        {preview && (
+          <button className="round" aria-label="Back to menu" onClick={close}>
+            <Icon name="back" />
+          </button>
+        )}
         <div className="stat">
-          <i /> <span id="coins">0</span>
+          <i /> <span id="coins">{ready ? game.bank : run.coins}</span>
         </div>
-        <div className="stat">
-          <span id="distance">0</span> m
-        </div>
+        {ready ? (
+          <div className="stat" aria-label="High score">
+            <Icon name="trophy" />
+            {game.high}
+          </div>
+        ) : (
+          <div className="stat">
+            <span id="distance">0</span> m
+          </div>
+        )}
 
         {playing && (
           <>
             <div className="stat">
               <span id="score">{game.score}</span> pts
             </div>
-            <button
-              aria-label="Pause"
-              className="pause ml-auto"
-              onClick={() => pause(true)}
-            >
-              <svg
-                className="mx-auto"
-                width="16"
-                height="20"
-                viewBox="0 0 16 20"
-                fill="currentColor"
-              >
-                <path d="M1 1h5v18H1zM10 1h5v18h-5z" />
-              </svg>
-            </button>
           </>
         )}
-        {(ready || paused) && (
+        <button
+          aria-label={sound.muted ? "Unmute" : "Mute"}
+          className="round ml-auto"
+          onClick={mute}
+        >
+          <Icon name={sound.muted ? "mute" : "volume"} />
+        </button>
+        {playing && (
           <button
-            className="stat quality ml-auto"
-            aria-pressed={low}
-            onClick={(e) => {
-              e.currentTarget.blur();
-              setLow(!low);
-              try {
-                localStorage.setItem("covenant.low", low ? "0" : "1");
-              } catch {}
-            }}
+            aria-label="Pause"
+            className="round"
+            onClick={() => pause(true)}
           >
-            Graphics · {low ? "Low" : "High"}
+            <svg
+              className="mx-auto"
+              width="16"
+              height="20"
+              viewBox="0 0 16 20"
+              fill="currentColor"
+            >
+              <path d="M1 1h5v18H1zM10 1h5v18h-5z" />
+            </svg>
+          </button>
+        )}
+        {(ready || paused) && !preview && (
+          <button
+            aria-label="Settings"
+            className="round"
+            onClick={() => show("settings")}
+          >
+            <Icon name="settings" />
           </button>
         )}
       </header>
+      {diagnostics && playing && <output id="performance">fps …</output>}
       {playing && (
         <div id="shield" hidden={run.shield <= 0} className="notice">
           ✦ Protected ✦
         </div>
       )}
-      {paused || ready ? (
+      {panel === "settings" ? (
+        <Settings
+          muted={sound.muted}
+          mute={mute}
+          low={low}
+          close={close}
+          refresh={refresh}
+          capable={capable}
+          flip={() => {
+            setLow(!low);
+            remember("low", !low);
+          }}
+        />
+      ) : preview ? (
+        <Gallery runner={runner} game={game} close={close} move={move} />
+      ) : paused || ready ? (
         <section className="absolute inset-0 pointer-events-none text-center">
           <div className="title">
             <div className="ornament">
               <span>✦</span>
             </div>
             <h1>{ready ? "Covenant Run" : "Paused"}</h1>
-            <div className="sub">{ready ? "David" : "Run on hold"}</div>
+            {ready ? (
+              <button
+                aria-label="Choose runner"
+                className="choose pointer-events-auto"
+                onClick={() => {
+                  setIndex(runners.indexOf(game.runner));
+                  show("gallery");
+                }}
+              >
+                <Icon name="people" /> {runner.name} <Icon name="next" />
+              </button>
+            ) : (
+              <div className="sub">
+                {runner.name} · {2 - game.revives} revives left
+              </div>
+            )}
           </div>
           <footer className="absolute w-full">
             <button
@@ -558,7 +732,9 @@ function App() {
       ) : phase === "gameOver" ? (
         <div className="veil">
           <article className="card text-center">
-            <div className="label">David · {game.revives} / 2 revives</div>
+            <div className="label">
+              {game.runner.name} · {game.revives} / 2 revives
+            </div>
             <h2 className="over">Game Over</h2>
             <div className="totals">
               {[

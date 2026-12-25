@@ -1,26 +1,49 @@
-# Covenant Run · Step 3
+# Covenant Run
 
-Use Node 24. Run `npm ci` and `npm run dev` for development. Press **K** while running without protection to force a crash in development only. Run `npm test` for simulation and data tests and `npm run build` for a production bundle. Serve dist over HTTP.
-
-For the Chromium smoke test, start `npm run preview -- --port 3000`, then run `node check.mjs`. Set URL for another local server or CHROMIUM_PATH for a Chromium installation outside /usr/bin/chromium. The script plays through two successful quizzes, third-crash capture, a wrong answer and a timeout. Screenshots are written to playtest-*.png.
+Use Node 24. Run `npm ci` and `npm run dev` for development. Press **K** during a run without protection to force a crash in development only. Run `npm test` and `npm run build` for a production bundle. Serve dist over HTTP from the site root.
 
 ## Play
 
-Use arrows, WASD or swipes. Space jumps. Down in midair drops into a slide. P, Escape or the pause icon suspends a run. Losing focus or switching tabs freezes simulation and timers until Resume.
+Use arrows, WASD or swipes. Space jumps. Down in midair drops into a slide. P, Escape or the pause button suspends a run. Losing focus or switching tabs freezes simulation and timers until Resume.
 
 Run straight into the first barrel to try the quiz. Tap an option or press 1–4. A correct answer clears obstacles within 25 units, starts a 1.5-second countdown and grants two seconds of protection. A wrong answer, timeout or third crash ends the run. Score is one point per whole metre plus ten per coin.
 
+Tap the runner's name on the menu. Swipe or use arrows to preview each character. Unlocking a runner immediately spends banked coins and selects them. Returning to an unlocked runner is free. Each character has identical speed, timing and hitboxes.
+
+| Runner | Cost | Pursuit |
+|---|---:|---|
+| David | Free | Goliath |
+| Samson | 500 | Philistine chariot |
+| Daniel | 1,000 | Lions |
+| Jonah | 1,500 | Giant wave |
+
+## Audio
+
+The first touch or keypress enables Web Audio. The speaker mutes the game. Open Settings from the menu or pause screen to toggle the trip line and hear a preview. The game uses the device's English speech synthesizer when voice files are absent or cannot be decoded. Without a compatible voice, supply recordings.
+
+Place optional MP3s in public/audio and restart Vite or rebuild. The filenames below are detected at build time.
+
+| File | Use |
+|---|---|
+| music.mp3 | Replace the original 32-second gospel.mp3 loop |
+| lord-help-me.mp3 | Default trip line |
+| jesus.mp3 | Alternate trip line |
+
 ## Implementation
 
-- src/session.ts owns the seven phases and a pause flag. Zustand signals screen changes. The scene updates positions, counters and timer displays directly. The named window events are trip, correct, wrong and caught. There is no audio yet.
-- src/game.ts holds the Step 1 movement and track simulation. src/config.ts holds tunable timings and score values.
-- localStorage stores combined coins and high score in covenant.totals once on game over. covenant.seen stores question IDs as soon as questions appear, so abandoning a run keeps its questions marked seen.
-- The 40-question pool cycles as a whole. First attempts prefer easy questions. If they run out, the first attempt receives a book and initial-letter clue on a remaining hard question. Second attempts draw hard questions without clues. See QUESTIONS_REVIEW.md.
+- src/session.ts owns the seven phases and pause flag. Zustand signals screen changes. The scene updates positions, counters and timer displays directly.
+- src/game.ts holds the track and movement simulation. src/config.ts holds timings and score values. src/roster.ts defines chasers, prices and names.
+- localStorage holds coins, high score, runner selection and unlocks in covenant.totals. A completed run deposits once. A purchase saves ownership and balance together. The game reads earlier saves with no roster. covenant.seen stores question IDs as soon as questions appear.
+- The 40-question pool cycles as a whole. First attempts prefer easy questions. If those run out, the first attempt gets a book and initial-letter clue on a remaining hard question. Second attempts draw hard questions without clues. See QUESTIONS_REVIEW.md.
+- Settings offers High and Low. High enables shadow mapping, floating-point bloom and dust. Low uses one render pass, contact shading and up to 1× resolution. Resolution adapts to frame times every 90 running frames. The app loads the active pair of GLBs on demand and reuses scene geometry, obstacles and instanced coins.
+- All art assets ship locally. See [CREDITS.md](CREDITS.md) for source links and licenses. To rebuild the original chaser models, run `node tools/build-chasers.mjs` from the project root.
 
-## Art and rendering
+## Browser checks
 
-The menu and pause screens include a Graphics button. High enables shadow mapping, floating-point bloom, drifting dust and up to 1.5× pixel density. Low uses a single scene pass at 1× density with contact shading. The choice is saved locally. The smoke test accepts `LOW=1 node check.mjs` for low quality.
+Start `npm run preview -- --port 3000`. Each script uses an isolated Chromium session. Set URL for another local server or CHROMIUM_PATH for a Chromium installation outside /usr/bin/chromium.
 
-The GLBs and PBR maps ship from public/art with no runtime downloads from third parties. To substitute a compatible asset, change its path or base name in the assets object in src/art.tsx. Each GLB uses a Y-up skeleton facing +Z and six clips named idle, run, jump, slide, stumble and caught. Both sets of PBR maps use diff, nor_gl and rough suffixes. See [CREDITS.md](CREDITS.md) for licensing and source links.
+- `LOW=1 node check.mjs` plays through revives, capture, restart, a wrong answer and timeout. Omit LOW for high quality.
+- `node check-roster.mjs` uses a temporary 3,000-coin test balance to check purchases, selections, audio and reloads.
+- `node check-controls.mjs` checks landscape navigation, insufficient funds, jump, slide and crash audio calls. Voice checks intercept speech requests. Device speech quality and real phone frame rate need a physical browser.
 
-Next stage covers remaining characters, final UI, audio and device performance testing.
+For on-device measurement, add `?perf=1` to the URL. The running HUD shows frames per second and the current drawing resolution multiplier, averaged over one-second intervals for frame rate.

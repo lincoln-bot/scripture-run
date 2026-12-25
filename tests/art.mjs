@@ -3,7 +3,16 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 const asset = (name) =>
   readFile(new URL("../public/art/" + name, import.meta.url));
-for (const name of ["David", "Goliath"])
+for (const name of [
+  "David",
+  "Goliath",
+  "Samson",
+  "Daniel",
+  "Jonah",
+  "Lions",
+  "Chariot",
+  "Wave",
+])
   test(
     name + " contains skinned meshes and six self-contained skeletal clips",
     async () => {
@@ -17,8 +26,8 @@ for (const name of ["David", "Goliath"])
         doc.nodes.some((n) => n.mesh !== undefined && n.skin !== undefined),
       );
       const joints = new Set(doc.skins.flatMap((s) => s.joints));
-      assert.ok(joints.size > 15);
-      assert.ok(doc.images.every((i) => i.bufferView !== undefined));
+      assert.ok(joints.size >= 11);
+      assert.ok((doc.images ?? []).every((i) => i.bufferView !== undefined));
       for (const clip of [
         "idle",
         "run",

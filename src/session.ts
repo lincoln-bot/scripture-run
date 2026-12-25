@@ -1,3 +1,4 @@
+import { runners, type Runner } from "./roster.ts";
 import { Run, type Action } from "./game.ts";
 import { config as c } from "./config.ts";
 import { questions, type Question } from "./data/bibleQuestions.ts";
@@ -39,6 +40,8 @@ export class Session {
   question: Question | null = null;
   selected: number | null = null;
   seen: number[];
+  runner: Runner = runners[0];
+  unlocked = new Set<string>(["David"]);
   bank: number;
   high: number;
   storageFailed = false;
@@ -56,6 +59,16 @@ export class Session {
     const stats = read(store, totalsKey);
     this.bank = Number.isSafeInteger(stats?.coins) ? stats.coins : 0;
     this.high = Number.isSafeInteger(stats?.high) ? stats.high : 0;
+    for (const runner of runners)
+      if (
+        Array.isArray(stats?.unlocked) &&
+        stats.unlocked.includes(runner.name)
+      )
+        this.unlocked.add(runner.name);
+    this.runner =
+      runners.find(
+        (r) => r.name === stats?.runner && this.unlocked.has(r.name),
+      ) ?? runners[0];
     const ids = read(store, historyKey);
     this.seen = Array.isArray(ids) ? ids : [];
   }
@@ -65,6 +78,27 @@ export class Session {
     } catch {
       this.storageFailed = true;
     }
+  }
+  private storeProgress() {
+    this.save(totalsKey, {
+      coins: this.bank,
+      high: this.high,
+      runner: this.runner.name,
+      unlocked: [...this.unlocked],
+    });
+  }
+  choose(name: string) {
+    const runner = runners.find((r) => r.name === name);
+    if (!runner || this.phase !== "menu") return false;
+    if (!this.unlocked.has(name)) {
+      if (this.bank < runner.cost) return false;
+      this.bank -= runner.cost;
+      this.unlocked.add(name);
+    }
+    this.runner = runner;
+    this.storeProgress();
+    this.notify();
+    return true;
   }
   get score() {
     return Math.floor(this.run.distance) + this.run.coins * c.coinPoints;
@@ -187,7 +221,7 @@ export class Session {
       case "caught":
         this.bank += this.run.coins;
         this.high = Math.max(this.high, this.score);
-        this.save(totalsKey, { coins: this.bank, high: this.high });
+        this.storeProgress();
         this.enter("gameOver");
     }
   }
