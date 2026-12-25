@@ -170,9 +170,7 @@ export function Renderer({ game, low }: { game: Session; low: boolean }) {
     gl.getDrawingBufferSize(size);
     // Leave the last frame on screen when only the HTML timer changes.
     const frozen =
-      game.paused ||
-      (game.phase === "quiz" && !game.saved) ||
-      game.phase === "gameOver";
+      game.paused || game.phase === "quiz" || game.phase === "gameOver";
     const key = frozen
       ? [game.phase, game.paused, low, size.x, size.y].join("/")
       : "";

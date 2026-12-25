@@ -7,32 +7,79 @@ export type Row = {
   blocks: (Kind | null)[];
   trail: number;
   coins: number;
+  arc: boolean;
 };
-export function generate(n: number): Row {
-  const z = c.firstRow + n * c.rowSpacing;
-  const intro: (Kind | null)[][] = [
-    [null, "barrel", null],
-    ["pillar", "banner", null],
-    [null, "pillar", "pillar"],
-    ["cart", null, "pillar"],
-    ["arch", "pillar", null],
-  ];
-  const blocks =
-    intro[n] ??
-    Array.from(
-      { length: 3 },
-      () => kinds[Math.floor(Math.random() * kinds.length)],
-    );
-  const free = Math.floor(Math.random() * 3);
-  if (n >= intro.length) {
-    blocks[free] = null;
-    if (Math.random() < 0.25) blocks[(free + 1) % 3] = null;
+export const coinsPerRow = 9;
+const intro: (Kind | null)[][] = [
+  [null, "barrel", null],
+  ["pillar", "banner", null],
+  [null, "pillar", "pillar"],
+  ["cart", null, "pillar"],
+  ["arch", "pillar", null],
+];
+// The opening stays repeatable. Each later group has a clear stretch,
+// then alternates light and dense rows. Even dense rows have a walkable lane.
+export function generate(n: number, z = c.firstRow + n * c.rowSpacing): Row {
+  if (n < intro.length)
+    return {
+      z,
+      blocks: [...intro[n]],
+      trail: [1, 1, 0, 0, 0][n],
+      arc: n === 0 || n === 3,
+      coins: 0,
+    };
+  const beat = (n - intro.length) % (c.busyRows + c.restRows);
+  const blocks: Row["blocks"] = [null, null, null];
+  const open = Math.floor(Math.random() * 3);
+  let trail = open;
+  if (beat >= c.restRows) {
+    const a = (open + 1) % 3,
+      b = (open + 2) % 3;
+    blocks[a] = kinds[Math.floor(Math.random() * kinds.length)];
+    if (beat > c.restRows && Math.random() < 0.78)
+      blocks[b] = kinds[Math.floor(Math.random() * kinds.length)];
+    const jump = blocks.findIndex((k) => k === "cart" || k === "barrel");
+    if (jump >= 0 && Math.random() < 0.7) trail = jump;
   }
-  return { z, blocks, trail: [1, 1, 0, 0, 0][n] ?? free, coins: 0 };
+  return {
+    z,
+    blocks,
+    trail,
+    coins: 0,
+    arc: blocks[trail] === "cart" || blocks[trail] === "barrel",
+  };
+}
+// The same track-space coordinates drive pickup tests and rendering.
+export function coinLead(row: Row, i: number) {
+  return ((row.arc ? 6 : 8) - i) * c.coinSpacing;
+}
+export function coinLift(row: Row, lead: number) {
+  const k = row.blocks[row.trail];
+  if (k !== "cart" && k !== "barrel") return 0;
+  const v = Math.min(
+    c.maxSpeed,
+    Math.sqrt(c.startSpeed ** 2 + 2 * c.acceleration * row.z),
+  );
+  return (
+    c.height *
+    Math.max(0, 1 - (lead / (v * (lead >= 0 ? c.rise : c.fall))) ** 2)
+  );
+}
+export function spacing(n: number) {
+  if (n <= intro.length) return c.rowSpacing;
+  // Allow two full lateral moves plus a buffer even at the speed cap.
+  const minimum = c.maxSpeed * (2 * c.laneSeconds + c.buffer) + 2 * c.hitDepth;
+  return Math.max(
+    minimum,
+    c.rowSpacing + (Math.random() * 2 - 1) * c.spacingVariation,
+  );
 }
 export class Run {
   rows = Array.from({ length: 6 }, (_, i) => generate(i));
   next = 6;
+  farthest = this.rows[this.rows.length - 1].z;
+  pickupY = 0;
+  landings = 0;
   distance = 0;
   speed = c.startSpeed;
   coins = 0;
@@ -91,9 +138,11 @@ export class Run {
     this.speed = Math.min(c.maxSpeed, this.speed + c.acceleration * dt);
     this.distance += this.speed * dt;
     this.move = Math.max(0, this.move - dt);
+    if (this.move < 1e-9) this.move = 0;
     const t = 1 - this.move / c.laneSeconds;
-    this.x = this.from + (this.lane * c.lane - this.from) * t * t * (3 - 2 * t);
+    this.x = this.from + (this.lane * c.lane - this.from) * (1 - (1 - t) ** 2);
     this.slide = Math.max(0, this.slide - dt);
+    const airborne = this.y > 0;
     if (this.drop > 0) {
       this.drop = Math.max(0, this.drop - dt);
       this.y = (this.dropHeight * this.drop) / c.drop;
@@ -108,22 +157,26 @@ export class Run {
         this.y = 0;
       }
     }
+    if (airborne && this.y === 0) this.landings++;
     for (let i = 0; i < this.rows.length; i++) {
       const row = this.rows[i],
         d = row.z - this.distance;
       if (d < -10) {
-        this.rows[i] = generate(this.next++);
+        this.farthest += spacing(this.next);
+        this.rows[i] = generate(this.next++, this.farthest);
         continue;
       }
       if (Math.abs(this.x - (row.trail - 1) * c.lane) < c.pickup) {
-        for (let j = 0; j < 6; j++)
-          if (
-            !(row.coins & (1 << j)) &&
-            Math.abs(d - 5 - j * 1.85) < c.pickup
-          ) {
-            row.coins |= 1 << j;
-            this.coins++;
-          }
+        for (let j = 0; j < coinsPerRow; j++) {
+          if (row.coins & (1 << j)) continue;
+          const lead = coinLead(row, j);
+          if (Math.abs(d - lead) >= c.pickup) continue;
+          const lift = coinLift(row, lead);
+          if (lift > 0 && Math.abs(this.y - lift) > c.arcTolerance) continue;
+          row.coins |= 1 << j;
+          this.pickupY = lift + c.coinHeight;
+          this.coins++;
+        }
       }
       if (this.shield > 0 || Math.abs(d) > c.hitDepth) continue;
       row.blocks.forEach((k, l) => {

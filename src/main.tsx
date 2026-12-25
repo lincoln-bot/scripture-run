@@ -5,7 +5,8 @@ import { PerspectiveCamera } from "@react-three/drei";
 import { create } from "zustand";
 import * as T from "three";
 import { config as c } from "./config";
-import { kinds, type Action } from "./game";
+import { feedback, reduceMotion } from "./feedback";
+import { coinLead, coinLift, coinsPerRow, kinds, type Action } from "./game";
 import { Icon, Gallery, Settings } from "./interface";
 import { runners, type Runner } from "./roster";
 import { sound, remember } from "./sound";
@@ -61,10 +62,15 @@ function world({ paving, walls }: ReturnType<typeof useArt>) {
     token = coin();
   for (const block of blocks) block.castShadow = block.receiveShadow = true;
   const motes = dust();
-  const tokens = new T.InstancedMesh(token.geometry, token.material, 36);
+  const tokens = new T.InstancedMesh(
+    token.geometry,
+    token.material,
+    game.run.rows.length * coinsPerRow,
+  );
   tokens.frustumCulled = false;
   const transform = new T.Object3D();
-  scene.add(motes, tokens);
+  const fx = feedback();
+  scene.add(fx.dust.mesh, fx.sparks.mesh, motes, tokens);
 
   const rows = game.run.rows.map(() => {
     const group = new T.Group();
@@ -89,6 +95,7 @@ function world({ paving, walls }: ReturnType<typeof useArt>) {
     motes,
     tokens,
     transform,
+    fx,
   };
 }
 function Course({
@@ -102,11 +109,13 @@ function Course({
 }) {
   const { hero, giant } = usePair(runner);
   const turn = useRef(0);
+  const roll = useRef(0);
+  const lastRun = useRef(game.run);
   const quality = useRef({ frames: 0, total: 0 });
   const meter = useRef({ frames: 0, total: 0 });
 
   const art = useArt();
-  const { scene, shadow, roads, towns, rows, motes, tokens, transform } =
+  const { scene, shadow, roads, towns, rows, motes, tokens, transform, fx } =
     useMemo(() => world(art), [art]);
   const cam = useRef<T.PerspectiveCamera>(null!);
   useFrame(({ size, setDpr, viewport }) => {
@@ -116,7 +125,8 @@ function Course({
     if (document.hidden || game.paused) return;
     const dt = Math.min(0.1, elapsed);
     const before = game.run;
-    const coins = before.coins,
+    const landings = before.landings,
+      coins = before.coins,
       air = before.air,
       slide = before.slide;
     if (game.active) {
@@ -170,22 +180,77 @@ function Course({
       0,
       Math.min(1, (0.85 - size.width / size.height) * 2.4),
     );
-    camera.fov =
-      c.fov +
-      portrait * 10 +
-      (c.fovGain * (run.speed - c.startSpeed)) / (c.maxSpeed - c.startSpeed);
-    camera.position.x =
-      d === 0
+    const reset = lastRun.current !== run;
+    lastRun.current = run;
+    const picked = before.coins > coins;
+    const calm = reduceMotion.matches;
+    fx.counters(game.score, picked, dt, active);
+
+    if (!calm) {
+      if (before.landings !== landings) fx.dust.fire(run.x, 0.06);
+      if (picked) fx.sparks.fire(run.x, run.pickupY);
+    }
+    fx.dust.update(dt, reset);
+    fx.sparks.update(dt, reset);
+    const racing = phase !== "menu";
+    const crashAge =
+      phase === "stumbling"
+        ? c.stumble - remaining
+        : phase === "caught" && game.revives >= c.maxRevives
+          ? c.caught - remaining
+          : 1;
+    const shake = calm
+      ? 0
+      : c.shake * Math.max(0, 1 - crashAge / c.shakeTime) ** 2;
+    const bob =
+      !calm && active && run.y === 0 && run.slide === 0
+        ? c.bob * Math.sin(d * c.bobFrequency)
+        : 0;
+    camera.fov = racing
+      ? c.fov +
+        portrait * c.portraitFov +
+        (c.fovGain * (run.speed - c.startSpeed)) / (c.maxSpeed - c.startSpeed)
+      : 54 + portrait * 10;
+    camera.position.z = racing
+      ? c.cameraBack + portrait * c.portraitBack
+      : 6.65 + portrait * 0.88;
+    camera.position.y =
+      (racing
+        ? c.cameraHeight + portrait * c.portraitHeight
+        : 3.06 + portrait * 0.68) +
+      run.y * 0.1 +
+      bob +
+      shake * Math.cos(crashAge * 109);
+    const side = run.lane * c.lane - run.x;
+    const target =
+      calm || !active
         ? 0
-        : T.MathUtils.damp(
-            camera.position.x,
-            run.x * c.follow,
-            c.followRate,
-            active ? dt : 0,
-          );
-    camera.position.y = c.cameraHeight + portrait * 0.68 + run.y * 0.09;
-    camera.position.z = c.cameraBack + portrait * 0.88;
-    camera.rotation.x = -c.pitch;
+        : (c.lean * Math.sign(side) * run.move) / c.laneSeconds;
+    roll.current = reset
+      ? 0
+      : T.MathUtils.damp(roll.current, target, c.leanRate, dt);
+    const width =
+      (camera.position.z *
+        Math.tan((camera.fov * Math.PI) / 360) *
+        size.width) /
+      size.height;
+    const offset = Math.max(0.1, width - 0.69);
+    const following = T.MathUtils.damp(
+      camera.position.x,
+      run.x * c.follow,
+      c.followRate,
+      dt,
+    );
+    camera.position.x =
+      (d === 0
+        ? 0
+        : T.MathUtils.clamp(following, run.x - offset, run.x + offset)) +
+      shake * Math.sin(crashAge * 84);
+    camera.rotation.set(
+      racing ? -c.pitch : -0.145,
+      0,
+      roll.current + shake * 0.14,
+    );
     scene.visible = !preview;
     if (preview) {
       camera.position.set(0, size.height < 550 ? 2.48 : 2.74, 7.25);
@@ -207,12 +272,13 @@ function Course({
       props.forEach((lane, j) =>
         lane.forEach((m, k) => (m.visible = row.blocks[j] === kinds[k])),
       );
-      for (let j = 0; j < 6; j++) {
-        const z = group.position.z + 5 + j * 1.85;
+      for (let j = 0; j < coinsPerRow; j++) {
+        const lead = coinLead(row, j),
+          z = group.position.z + lead;
         if (row.coins & (1 << j) || z > 6 || z < -63) continue;
         transform.position.set(
           (row.trail - 1) * c.lane,
-          0.63 + 0.065 * Math.sin(time * 3 + j),
+          c.coinHeight + coinLift(row, lead) + 0.052 * Math.sin(time * 3 + j),
           z,
         );
         transform.rotation.y = time * 3.4 + j * 0.36;
@@ -259,7 +325,7 @@ function Course({
       giant.animate(
         phase === "caught"
           ? "caught"
-          : active || phase === "stumbling"
+          : active || phase === "stumbling" || phase === "countdown"
             ? "run"
             : "idle",
         dt,
@@ -267,27 +333,37 @@ function Course({
       );
     shadow.position.set(run.x, 0.037, 0);
     shadow.material.opacity = (low ? 0.35 : 0.17) / (1 + run.y);
-    const stumble = phase === "stumbling" ? 1 - remaining / c.stumble : 0;
+    const stumble = T.MathUtils.smootherstep(
+      c.stumble - remaining,
+      0,
+      c.surgeTime,
+    );
     const caught = phase === "caught" ? 1 - remaining / c.caught : 0;
+    // The quiz obscures the chase. Retreat during the visible countdown.
     const approach =
       phase === "stumbling"
         ? stumble
         : phase === "quiz"
-          ? game.saved
-            ? remaining / c.feedback
-            : 1
-          : phase === "caught"
-            ? game.revives >= c.maxRevives
-              ? caught
-              : 1
-            : 0;
+          ? 1
+          : phase === "countdown"
+            ? 1 -
+              T.MathUtils.smootherstep(
+                c.countdown - remaining,
+                0,
+                c.retreatTime,
+              )
+            : phase === "caught"
+              ? game.revives >= c.maxRevives
+                ? T.MathUtils.smootherstep(caught, 0, 0.55)
+                : 1
+              : 0;
     giant.body.visible = phase !== "menu" && phase !== "gameOver";
     const custom = runner.asset !== "Goliath";
-    const scale = custom ? 0.65 - portrait * 0.19 : 0.73 - portrait * 0.18;
+    const scale = custom ? 0.51 - portrait * 0.14 : 0.56 - portrait * 0.14;
     const tan = Math.tan((camera.fov * Math.PI) / 360);
     const gap =
       (camera.position.y - scale * 2.68) /
-      Math.tan(c.pitch + Math.atan(0.65 * tan));
+      Math.tan(c.pitch + Math.atan(0.75 * tan));
     const chase = d * 1.24 + approach * 7 + caught * 4;
     giant.body.scale.setScalar(T.MathUtils.lerp(scale, 1, approach));
     giant.body.position.set(
@@ -321,7 +397,7 @@ function Course({
     for (const [id, val] of [
       ["distance", Math.floor(d)],
       ["coins", phase === "menu" ? game.bank : run.coins],
-      ["score", game.score],
+
       ["seconds", Math.ceil(remaining)],
       ["count", Math.ceil((3 * remaining) / c.countdown)],
     ] as const) {
@@ -529,31 +605,58 @@ function App() {
       >
         <Course low={low} runner={runner} preview={preview} />
       </Canvas>
-      <header className="absolute flex items-center gap-2">
+      <header
+        className={
+          "absolute flex items-center gap-2 " + (playing ? "raceHud" : "")
+        }
+      >
         {preview && (
           <button className="round" aria-label="Back to menu" onClick={close}>
             <Icon name="back" />
           </button>
         )}
-        <div className="stat">
-          <i /> <span id="coins">{ready ? game.bank : run.coins}</span>
-        </div>
-        {ready ? (
-          <div className="stat" aria-label="High score">
-            <Icon name="trophy" />
-            {game.high}
+        {playing ? (
+          <div className="ledger">
+            <div className="points">
+              <span className="caption">Score</span>
+              <strong id="score">{game.score}</strong>
+            </div>
+            <div className="smallStats">
+              <div aria-label="Coins">
+                <i />
+                <span id="coins">{run.coins}</span>
+              </div>
+              <div aria-label="Distance">
+                <svg
+                  viewBox="0 0 20 20"
+                  width="17"
+                  height="17"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
+                  <path d="M4 18V2l13 3-4 4 4 4-13-3" />
+                </svg>
+                <span id="distance">{Math.floor(run.distance)}</span> m
+              </div>
+            </div>
           </div>
         ) : (
-          <div className="stat">
-            <span id="distance">0</span> m
-          </div>
-        )}
-
-        {playing && (
           <>
             <div className="stat">
-              <span id="score">{game.score}</span> pts
+              <i />
+              <span id="coins">{ready ? game.bank : run.coins}</span>
             </div>
+            {ready ? (
+              <div className="stat" aria-label="High score">
+                <Icon name="trophy" />
+                {game.high}
+              </div>
+            ) : (
+              <div className="stat">
+                <span id="distance">{Math.floor(run.distance)}</span> m
+              </div>
+            )}
           </>
         )}
         <button

@@ -1,6 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Run, generate, kinds } from "../src/game.ts";
+import {
+  Run,
+  generate,
+  kinds,
+  coinLead,
+  coinLift,
+  coinsPerRow,
+  spacing,
+} from "../src/game.ts";
 import { config as c } from "../src/config.ts";
 test("every row has a reachable open lane, even at maximum speed", () => {
   assert.ok((c.rowSpacing - 2 * c.hitDepth) / c.maxSpeed > 2 * c.laneSeconds);
@@ -11,17 +19,17 @@ test("lane timing and buffer", () => {
   r.input("right");
   r.advance(0.04);
   r.input("left");
-  r.advance(0.08);
+  r.advance(c.laneSeconds - 0.04);
   assert.equal(r.x, c.lane);
-  r.advance(0.12);
+  r.advance(c.laneSeconds);
   assert.ok(Math.abs(r.x) < 0.001);
 });
 test("apex, landing, buffered jump, quick drop", () => {
   const r = new Run();
   r.input("jump");
-  r.advance(0.28);
-  assert.equal(r.y, 1.8);
-  r.advance(0.15);
+  r.advance(c.rise);
+  assert.equal(r.y, c.height);
+  r.advance(c.fall - 0.07);
   r.input("jump");
   r.advance(0.07);
   assert.equal(r.y, 0);
@@ -47,3 +55,59 @@ for (const k of kinds)
       assert.equal(r.hit, safe ? null : k);
     }
   });
+test("jump arcs track the actual jump at both speed limits", () => {
+  for (const speed of [c.startSpeed, c.maxSpeed]) {
+    const r = new Run();
+    r.speed = speed;
+    if (speed === c.maxSpeed) {
+      r.distance = 1100;
+      r.rows.forEach((row) => (row.z += 1100));
+    }
+    const row = r.rows[0];
+    assert.equal(coinLift(row, 0), c.height);
+    assert.ok(coinLead(row, coinsPerRow - 1) < 0);
+    r.advance(c.firstRow / speed - c.rise);
+    r.input("jump");
+    r.advance(c.rise + c.fall + 0.2);
+    assert.equal(r.hit, null);
+    assert.equal(r.landings, 1);
+    assert.equal(row.coins, (1 << coinsPerRow) - 1);
+  }
+  const novice = new Run();
+  novice.advance(3);
+  assert.equal(novice.hit, "barrel");
+  assert.equal(novice.rows[0].coins & (1 << 6), 0);
+});
+test("busy sections have breaks and a continuous route at the cap", () => {
+  const r = new Run();
+  r.speed = c.maxSpeed;
+  let last = 0,
+    empty = 0;
+  for (let n = 0; n < 300; n++) {
+    const row = r.rows.reduce((a, b) =>
+      (a.z < b.z && a.z > last) || b.z <= last ? a : b,
+    );
+    assert.ok(row.z > last);
+    assert.ok(row.z - last > c.maxSpeed * 2 * c.laneSeconds + 2 * c.hitDepth);
+    if (row.blocks.every((k) => !k)) empty++;
+    const open = row.blocks.indexOf(null) - 1;
+    assert.ok(open >= -1);
+    const delta = open - r.lane;
+    for (let i = 0; i < Math.abs(delta); i++)
+      r.input(delta > 0 ? "right" : "left");
+    r.advance((row.z + c.hitDepth + 0.05 - r.distance) / c.maxSpeed);
+    assert.equal(r.hit, null);
+    assert.equal(r.lane, open);
+    last = row.z;
+  }
+  assert.ok(empty >= Math.floor(295 / (c.busyRows + c.restRows)));
+  assert.equal(spacing(1), c.rowSpacing);
+});
+test("faster launch, smooth acceleration and hard speed cap", () => {
+  const r = new Run();
+  r.rows = [];
+  r.advance(1);
+  assert.ok(Math.abs(r.speed - c.startSpeed - c.acceleration) < 1e-7);
+  r.advance(60);
+  assert.equal(r.speed, c.maxSpeed);
+});

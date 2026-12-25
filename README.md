@@ -38,11 +38,20 @@ Place optional MP3s in public/audio and restart Vite or rebuild. The filenames b
 - Settings offers High and Low. High enables shadow mapping, floating-point bloom and dust. Low uses one render pass, contact shading and up to 1× resolution. Resolution adapts to frame times every 90 running frames. The app loads the active pair of GLBs on demand and reuses scene geometry, obstacles and instanced coins.
 - All art assets ship locally. See [CREDITS.md](CREDITS.md) for source links and licenses. To rebuild the original chaser models, run `node tools/build-chasers.mjs` from the project root.
 
+## Tuning a run
+
+Edit [src/config.ts](src/config.ts) and rebuild. Times use seconds, distances use world units, FOV uses degrees and tilt uses radians.
+
+- `startSpeed`, `acceleration` and `maxSpeed` set the pace. Keep the cap above the starting speed. Coin arcs use the same speed curve and `rise`, `height` and `fall` as the jump.
+- `laneSeconds`, `swipePixels`, `buffer`, `slide` and `drop` tune input. After five introductory rows, `restRows` clear rows alternate with groups of `busyRows`. Spacing varies around `rowSpacing` by up to `spacingVariation`, allowing time to cross both lanes.
+- `cameraHeight`, `cameraBack` and `fov` set the base view. The portrait offsets increase as the screen narrows. `fovGain` is the extra angle at full speed. Reduced motion disables bob, lean, shake, pickup and landing particles, and counter animation.
+
 ## Browser checks
 
 Start `npm run preview -- --port 3000`. Each script uses an isolated Chromium session. Set URL for another local server or CHROMIUM_PATH for a Chromium installation outside /usr/bin/chromium.
 
 - `LOW=1 node check.mjs` plays through revives, capture, restart, a wrong answer and timeout. Omit LOW for high quality.
+- `node check-pace.mjs` jumps the first barrel, slides under the banner and dodges left through 60 metres.
 - `node check-roster.mjs` uses a temporary 3,000-coin test balance to check purchases, selections, audio and reloads.
 - `node check-controls.mjs` checks landscape navigation, insufficient funds, jump, slide and crash audio calls. Voice checks intercept speech requests. Device speech quality and real phone frame rate need a physical browser.
 
