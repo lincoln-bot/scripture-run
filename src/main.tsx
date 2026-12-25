@@ -11,7 +11,8 @@ import { Icon, Gallery, Settings } from "./interface";
 import { runners, type Runner } from "./roster";
 import { sound, remember } from "./sound";
 import { usePair, useArt, Renderer, dust } from "./art";
-import { town, road, coin, obstacle } from "./models";
+import { track } from "./track";
+import { coin, obstacle } from "./models";
 import "@fontsource/cinzel/latin-900.css";
 import "@fontsource/barlow-condensed/latin-700.css";
 import "./style.css";
@@ -45,10 +46,8 @@ function answer(index: number) {
 }
 function world({ paving, walls }: ReturnType<typeof useArt>) {
   const scene = new T.Group();
-  const tiles = road(paving),
-    houses = town(walls);
-  const roads = Array.from({ length: 5 }, () => tiles.clone()),
-    towns = [houses, houses.clone(), houses.clone()];
+  const path = track(paving, walls);
+  scene.add(path.root);
   const shadow = new T.Mesh(
     new T.CircleGeometry(1, 20),
     new T.MeshBasicMaterial({
@@ -71,7 +70,8 @@ function world({ paving, walls }: ReturnType<typeof useArt>) {
   tokens.frustumCulled = false;
   const transform = new T.Object3D();
   const fx = feedback();
-  scene.add(fx.dust.mesh, fx.sparks.mesh, motes, tokens);
+  scene.add(fx.dust.mesh, fx.sparks.mesh, motes);
+  path.root.add(tokens);
 
   const rows = game.run.rows.map(() => {
     const group = new T.Group();
@@ -83,15 +83,14 @@ function world({ paving, walls }: ReturnType<typeof useArt>) {
         return a;
       }),
     );
-    scene.add(group);
+    path.root.add(group);
     return { group, props };
   });
-  scene.add(shadow, ...roads, ...towns);
+  scene.add(shadow);
   return {
     scene,
     shadow,
-    roads,
-    towns,
+    path,
     rows,
     motes,
     tokens,
@@ -120,8 +119,10 @@ function Course({
   const meter = useRef({ frames: 0, total: 0 });
 
   const art = useArt();
-  const { scene, shadow, roads, towns, rows, motes, tokens, transform, fx } =
-    useMemo(() => world(art), [art]);
+  const { scene, shadow, path, rows, motes, tokens, transform, fx } = useMemo(
+    () => world(art),
+    [art],
+  );
   const cam = useRef<T.PerspectiveCamera>(null!);
   useFrame(({ size, setDpr, viewport }) => {
     const now = performance.now();
@@ -266,29 +267,54 @@ function Course({
       turn.current += dt * 0.92;
     }
     camera.updateProjectionMatrix();
-    roads.forEach((m, i) => (m.position.z = (d % 24) + 12 - i * 24));
-    towns.forEach((m, i) => {
-      m.position.z = (d % 48) + 12 - i * 48;
-      m.visible = m.position.z > -74;
-    });
+    const bend = path.update(run.turns, d);
+    const cue = document.getElementById("turn-cue");
+    if (cue) {
+      const turns = run.turns;
+      const left = (turns.at - d) / run.speed;
+      const open = left <= c.turnWindow + c.turnBuffer;
+      cue.hidden = left > 2.4 || left < 0 || !active;
+      if (!cue.hidden) {
+        const arrows =
+          turns.choice === 1
+            ? "RIGHT ✓"
+            : turns.choice === -1
+              ? "✓ LEFT"
+              : turns.exit === 1
+                ? "RIGHT →"
+                : turns.exit === -1
+                  ? "← LEFT"
+                  : "← EITHER →";
+        const label = (open ? "" : "Ahead · ") + arrows;
+        if (cue.textContent !== label) cue.textContent = label;
+        cue.classList.toggle("open", open);
+      }
+    }
     tokens.count = 0;
     rows.forEach(({ group, props }, i) => {
       const row = run.rows[i];
-      group.position.z = d - row.z;
-      group.visible = group.position.z > -69;
+      const gap = d - row.z;
+      path.place(group, row.z, 0, 0);
+      group.visible =
+        gap > -69 &&
+        (row.z < run.turns.center || !!(run.turns.choice || run.turns.exit));
       props.forEach((lane, j) =>
         lane.forEach((m, k) => (m.visible = row.blocks[j] === kinds[k])),
       );
       for (let j = 0; j < coinsPerRow; j++) {
         const lead = coinLead(row, j),
-          z = group.position.z + lead;
+          z = gap + lead;
         if (row.coins & (1 << j) || z > 6 || z < -63) continue;
-        transform.position.set(
+        const at = row.z - lead;
+        if (at >= run.turns.center && !run.turns.choice && !run.turns.exit)
+          continue;
+        path.place(
+          transform,
+          at,
           (row.trail - 1) * c.lane,
           c.coinHeight + coinLift(row, lead) + 0.052 * Math.sin(time * 3 + j),
-          z,
         );
-        transform.rotation.y = time * 3.4 + j * 0.36;
+        transform.rotation.y += time * 3.4 + j * 0.36;
         transform.updateMatrix();
         tokens.setMatrixAt(tokens.count++, transform.matrix);
       }
@@ -324,6 +350,7 @@ function Course({
     hero.body.rotation.y = preview
       ? Math.PI + Math.sin(turn.current) * 0.65
       : 0;
+    if (!preview) hero.body.rotation.y = -bend * 0.14;
     hero.body.scale.setScalar(preview ? (size.height < 550 ? 1.38 : 1.55) : 1);
 
     if (reset) {
@@ -338,11 +365,12 @@ function Course({
       direction ? 24 : 13,
       dt,
     );
-    hero.body.rotation.z = bankAngle.current;
+    hero.body.rotation.z = bankAngle.current - bend * 0.16;
     if (active && run.landings !== landings) landing.current = 0.14;
     else landing.current = Math.max(0, landing.current - dt);
-    const motion =
-      phase === "caught" || phase === "gameOver"
+    const motion = game.correcting
+      ? "run"
+      : phase === "caught" || phase === "gameOver"
         ? "caught"
         : phase === "stumbling" || phase === "quiz"
           ? "stumble"
@@ -370,8 +398,14 @@ function Course({
         : phase === "stumbling"
           ? c.stumble - remaining
           : undefined;
-    if (phase !== "quiz")
-      hero.animate(motion, dt, run.speed, d, impactTime ?? pose);
+    if (phase !== "quiz" || game.correcting)
+      hero.animate(
+        motion,
+        dt,
+        run.speed,
+        game.correcting ? d + run.turns.recovery : d,
+        impactTime ?? pose,
+      );
     shadow.position.set(run.x, 0.037, 0);
     shadow.material.opacity = (low ? 0.35 : 0.17) / (1 + run.y);
 
@@ -411,7 +445,7 @@ function Course({
       );
       giant.body.rotation.y =
         side * (humanoid ? 0.35 + 0.51 * grab : (wave ? 0.36 : 0.57) * grab);
-      if (phase !== "quiz")
+      if (phase !== "quiz" || game.correcting)
         giant.animate(
           phase === "caught"
             ? "caught"
@@ -428,7 +462,7 @@ function Course({
     if (bar && selected === null)
       bar.style.transform = "scaleX(" + remaining / c.quiz + ")";
     const shield = document.getElementById("shield");
-    if (shield) shield.hidden = run.shield <= 0;
+    if (shield) shield.hidden = run.shield <= 0 || !!(cue && !cue.hidden);
     for (const [id, val] of [
       ["distance", Math.floor(d)],
       ["coins", phase === "menu" ? game.bank : run.coins],
@@ -731,6 +765,7 @@ function App() {
           </button>
         )}
       </header>
+      {playing && <div className="turnCue" id="turn-cue" hidden />}
       {diagnostics && playing && <output id="performance">fps …</output>}
       {playing && (
         <div id="shield" hidden={run.shield <= 0} className="notice">
@@ -800,10 +835,10 @@ function App() {
                 <kbd>↓</kbd> Slide
               </div>
             </div>
-            <div className="swipe">Swipe ← → to dodge · ↑ jump · ↓ slide</div>
+            <div className="swipe">← → Dodge or turn · ↑ Jump · ↓ Slide</div>
           </footer>
         </section>
-      ) : phase === "quiz" && q ? (
+      ) : phase === "quiz" && q && !game.correcting ? (
         <div className="veil">
           <article className="card" aria-live="polite">
             <div className="label">

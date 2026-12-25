@@ -9,7 +9,10 @@ try {
   for (const name of (process.env.RUNNERS || "David Samson Daniel Jonah").split(
     " ",
   )) {
-    const p = await b.newPage({ viewport: { width: 270, height: 460 } });
+    const p = await b.newPage({
+      hasTouch: true,
+      viewport: { width: 270, height: 460 },
+    });
     p.on("pageerror", (e) => console.error(e.message));
     await p.addInitScript((name) => {
       localStorage.setItem("covenant.low", "1");
@@ -78,6 +81,72 @@ try {
         console.log(name, shot, ...out.slice(0, 4));
       }
       return out;
+    }
+    if (process.env.TURNS) {
+      await tick(0.1, "start");
+      for (const [exit, key, tag] of [
+        [-1, "ArrowLeft", "left"],
+        [0, "ArrowRight", "tee"],
+        [1, "", "miss"],
+      ]) {
+        if (tag === "tee") await p.setViewportSize({ width: 520, height: 300 });
+        if (tag === "miss")
+          await p.setViewportSize({ width: 270, height: 460 });
+        await p.evaluate((exit) => {
+          const r = state.game.run;
+          r.turns.exit = exit;
+          for (
+            let i = 0;
+            i < 500 && r.turns.at - r.distance > r.speed * 1.12;
+            i++
+          ) {
+            r.rows.forEach((row) => row.blocks.fill(null));
+            r.advance(0.05);
+          }
+        }, exit);
+        await tick(0.02, "", tag + "-ahead");
+        await p.screenshot({
+          path: "playtest-" + name + "-" + tag + "-hud.png",
+        });
+        if (tag === "tee") {
+          const touch = await p.context().newCDPSession(p);
+          for (const [type, x] of [
+            ["touchStart", 155],
+            ["touchMove", 260],
+            ["touchEnd", 0],
+          ]) {
+            await touch.send("Input.dispatchTouchEvent", {
+              type,
+              touchPoints: x ? [{ x, y: 210 }] : [],
+            });
+          }
+        } else if (key) await p.keyboard.press(key);
+        const until = await p.evaluate(() => {
+          const r = state.game.run;
+          return (r.turns.at - r.distance) / r.speed;
+        });
+        await tick(until - 0.09, "", tag + "-entry");
+        if (key) {
+          assert.equal((await tick(0.24, "", tag + "-bend"))[3], "running");
+          assert.equal(
+            await p.evaluate(() => state.game.run.turns.choice),
+            exit || 1,
+          );
+          await tick(0.27, "", tag + "-exit");
+          await tick(1.31);
+        } else {
+          assert.equal((await tick(0.16))[3], "stumbling");
+          await tick(0.54, "", "miss-chase");
+          assert.equal((await tick(0.32))[3], "quiz");
+          await tick(1.51, "answer");
+          await tick(0.14, "", "auto");
+          assert.equal((await tick(0.21, "", "aligned"))[3], "countdown");
+          assert.equal((await tick(1.51))[3], "running");
+          await tick(0.24, "", "protected");
+        }
+      }
+      await p.close();
+      continue;
     }
     if (process.env.CAPTURE) {
       await tick(0.15, "start");

@@ -61,6 +61,8 @@ test("jump arcs track the actual jump at both speed limits", () => {
     r.speed = speed;
     if (speed === c.maxSpeed) {
       r.distance = 1100;
+      r.turns.at += 1100;
+      r.turns.next += 1100;
       r.rows.forEach((row) => (row.z += 1100));
     }
     const row = r.rows[0];
@@ -90,7 +92,14 @@ test("busy sections have breaks and a continuous route at the cap", () => {
     assert.ok(row.z > last);
     assert.ok(row.z - last > c.maxSpeed * 2 * c.laneSeconds + 2 * c.hitDepth);
     if (row.blocks.every((k) => !k)) empty++;
-    const open = row.blocks.indexOf(null) - 1;
+    // Simulate a runner steering around junctions before aiming for the next obstacle.
+    const lead = r.turns.at - r.distance;
+    if (lead > 0 && lead < c.maxSpeed * (c.turnWindow + c.turnBuffer)) {
+      r.input(r.turns.exit === -1 ? "left" : "right");
+    }
+    const open = !row.blocks.some(Boolean)
+      ? r.lane
+      : row.blocks.indexOf(null) - 1;
     assert.ok(open >= -1);
     const delta = open - r.lane;
     for (let i = 0; i < Math.abs(delta); i++)
@@ -106,6 +115,7 @@ test("busy sections have breaks and a continuous route at the cap", () => {
 test("faster launch, smooth acceleration and hard speed cap", () => {
   const r = new Run();
   r.rows = [];
+  r.turns.at = 2000;
   r.advance(1);
   assert.ok(Math.abs(r.speed - c.startSpeed - c.acceleration) < 1e-7);
   r.advance(60);

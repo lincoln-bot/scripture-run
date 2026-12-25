@@ -6,6 +6,8 @@ Use Node 24. Run `npm ci` and `npm run dev` for development. Press **K** during 
 
 Use arrows, WASD or swipes. Space jumps. Down in midair drops into a slide. P, Escape or the pause button suspends a run. Losing focus or switching tabs freezes simulation and timers until Resume.
 
+A gold sign marks each junction. When the cue turns teal, swipe or press left or right to take the indicated route. Both exits work at a T. A check mark confirms the choice. Before the cue opens, sideways inputs change lanes. A missed turn starts the normal crash sequence. A correct quiz answer steers through the junction before the countdown.
+
 Run straight into the first barrel to try the quiz. Tap an option or press 1–4. A correct answer clears obstacles within 25 units, starts a 1.5-second countdown and grants two seconds of protection. A wrong answer, timeout or third crash ends the run. Score is one point per whole metre plus ten per coin.
 
 Tap the runner's name on the menu. Swipe or use arrows to preview each character. Unlocking a runner immediately spends banked coins and selects them. Returning to an unlocked runner is free. Each character has identical speed, timing and hitboxes.
@@ -46,11 +48,14 @@ Edit [src/config.ts](src/config.ts) and rebuild. Times use seconds, distances us
 - `laneSeconds`, `swipePixels`, `buffer`, `slide` and `drop` tune input. After five introductory rows, `restRows` clear rows alternate with groups of `busyRows`. Spacing varies around `rowSpacing` by up to `spacingVariation`, allowing time to cross both lanes.
 - `cameraHeight`, `cameraBack` and `fov` set the base view. The portrait offsets increase as the screen narrows. `fovGain` is the extra angle at full speed. Reduced motion disables bob, lean, shake, pickup and landing particles, and counter animation.
 
+Junction timing is in `src/config.ts`. The first approach leaves space for the introductory rows. Later corners use `turnMin` and `turnMax` seconds at the predicted speed, with a 1.05 s `turnWindow` and 0.22 s `turnBuffer`. The curve takes about 0.32 s (`turnSeconds`). The course reserves `turnClear` units either side of the decision point. For recovery at a T the automatic route goes right.
+
 ## Browser checks
 
 Start `npm run preview -- --port 3000`. Each script uses an isolated Chromium session. Set URL for another local server or CHROMIUM_PATH for a Chromium installation outside /usr/bin/chromium.
 
 - `LOW=1 node check.mjs` plays through revives, capture, restart, a wrong answer and timeout. Omit LOW for high quality.
+- `CAPTURE=1 node check-poses.mjs` checks portrait and landscape captures. `TURNS=1 RUNNERS=David node check-poses.mjs` checks keyboard, touch and missed-turn recovery. Both use the development server on port 3553.
 - `node check-poses.mjs` checks the four pairs with controlled clock steps against a Vite **development** server on port 3553. It intercepts modules only inside the test browser.
 - `node check-pace.mjs` jumps the first barrel, slides under the banner and dodges left through 60 metres.
 - `node check-roster.mjs` uses a temporary 3,000-coin test balance to check purchases, selections, audio and reloads.

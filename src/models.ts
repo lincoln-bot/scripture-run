@@ -312,3 +312,56 @@ export function coin() {
     new T.MeshBasicMaterial({ vertexColors: true }),
   );
 }
+
+// The open ten-unit apron keeps the swinging camera away from tall scenery.
+export function junction(
+  paving: T.MeshStandardMaterial,
+  walls: T.MeshStandardMaterial,
+) {
+  const group = new T.Group();
+  const floor = batch(paving, 3),
+    wall = batch(walls, 3),
+    marks = batch();
+  floor.add("#ffeedd", 0, -0.07, 0, 10, 0.14, 10);
+  wall.add("#ffddbb", 0, 1.42, -5.36, 10, 3, 0.72);
+  marks.add(cream, 0, 2.94, -5.34, 10.3, 0.19, 0.94);
+  marks.add(wood, 0, 1.56, -4.89, 8.68, 1.88, 0.22);
+  marks.add("#125056", 0, 1.56, -4.75, 8.43, 1.67, 0.1);
+  for (const y of [0.79, 2.33]) marks.add(gold, 0, y, -4.68, 8.38, 0.06, 0.04);
+  for (const s of [-1, 1]) {
+    marks.add(sand, 4.63 * s, 1.55, -5, 0.63, 3.25, 1);
+    marks.add(cream, 4.63 * s, 3.19, -5, 0.81, 0.22, 1.12);
+    marks.add(gold, 4.63 * s, 3.44, -5, 0.22, 0.3, 0.22, cone);
+    for (const i of [-1, 1])
+      marks.add(cream, s * 4.34, 0.09, i * 4.34, 1.17, 0.18, 1.17);
+  }
+  const base = floor.finish(),
+    back = wall.finish();
+  base.receiveShadow = back.receiveShadow = true;
+  group.add(base, back, marks.finish());
+  const arms = ([-1, 1] as const).map((side) => {
+    const arrows = batch(),
+      rail = batch();
+    for (let j = 0; j < 3; j++)
+      for (const sign of [-1, 1]) {
+        arrows.add(
+          "#ffd349",
+          side * (0.93 + j * 1.11),
+          1.56 + sign * 0.274,
+          -4.6,
+          0.87,
+          0.235,
+          0.12,
+          cube,
+          -side * sign * 0.76,
+        );
+      }
+    rail.add(sand, side * 5, 0.27, 0, 0.34, 0.66, 10);
+    rail.add(cream, side * 5, 0.64, 0, 0.44, 0.12, 10);
+    const sign = arrows.finish(),
+      barrier = rail.finish();
+    group.add(sign, barrier);
+    return { side, sign, barrier };
+  });
+  return { group, arms };
+}
