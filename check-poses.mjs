@@ -79,6 +79,24 @@ try {
       }
       return out;
     }
+    if (process.env.CAPTURE) {
+      await tick(0.15, "start");
+      await tick(0.6, "crash");
+      await tick(0.22);
+      await tick(1.51, "wrong");
+      for (const [dt, label] of [
+        [0.49, "reach"],
+        [0.34, "contact"],
+      ]) {
+        await p.setViewportSize({ width: 270, height: 460 });
+        assert.equal((await tick(dt, "", "portrait-" + label))[1], true);
+        await p.setViewportSize({ width: 480, height: 270 });
+        await tick(0);
+        assert.equal((await tick(0, "", "landscape-" + label))[1], true);
+      }
+      await p.close();
+      continue;
+    }
     await p.getByLabel("Choose runner").click();
     await p.waitForTimeout(300);
     await tick(0.15, "", "front");

@@ -389,13 +389,17 @@ function Course({
       const side = chaseSide.current;
       chaseX.current = T.MathUtils.damp(chaseX.current, run.x, 10, dt);
       const behind = humanoid ? 1.43 : horse ? 2.91 : wave ? 2.64 : 2.44;
-      const contact = humanoid ? 0.49 : horse ? 1.48 : wave ? 0.27 : 0.94;
-      const offset = humanoid ? 1.05 : wave ? 0 : 0.89;
+      const contact = humanoid ? 0.42 : horse ? 1.22 : wave ? 0.65 : 0.85;
+      // Bring the near flank to the runner, keeping the carriage and crest off axis.
+      const offset = T.MathUtils.lerp(
+        humanoid ? 1.05 : wave ? 0.35 : 1.03,
+        humanoid ? 0.69 : horse ? 1.56 : wave ? 1.96 : 1.39,
+        grab,
+      );
       giant.body.position.set(
         T.MathUtils.lerp(
           camera.position.x + side * (humanoid ? 1.5 : 0),
-          chaseX.current +
-            side * offset * (1 - (humanoid ? 0.48 : 0.67) * grab),
+          chaseX.current + side * offset,
           approach,
         ),
         0,
@@ -405,7 +409,8 @@ function Course({
           approach,
         ),
       );
-      giant.body.rotation.y = humanoid ? side * (0.35 + 0.51 * grab) : 0;
+      giant.body.rotation.y =
+        side * (humanoid ? 0.35 + 0.51 * grab : (wave ? 0.36 : 0.57) * grab);
       if (phase !== "quiz")
         giant.animate(
           phase === "caught"
