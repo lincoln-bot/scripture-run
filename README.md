@@ -1,4 +1,4 @@
-# Covenant Run · Step 2
+# Covenant Run · Step 3
 
 Use Node 24. Run `npm ci` and `npm run dev` for development. Press **K** while running without protection to force a crash in development only. Run `npm test` for simulation and data tests and `npm run build` for a production bundle. Serve dist over HTTP.
 
@@ -16,4 +16,11 @@ Run straight into the first barrel to try the quiz. Tap an option or press 1–4
 - src/game.ts holds the Step 1 movement and track simulation. src/config.ts holds tunable timings and score values.
 - localStorage stores combined coins and high score in covenant.totals once on game over. covenant.seen stores question IDs as soon as questions appear, so abandoning a run keeps its questions marked seen.
 - The 40-question pool cycles as a whole. First attempts prefer easy questions. If they run out, the first attempt receives a book and initial-letter clue on a remaining hard question. Second attempts draw hard questions without clues. See QUESTIONS_REVIEW.md.
-- David, Goliath, motions and scenery are placeholders. Final assets, sound, other characters and device performance work are deferred.
+
+## Art and rendering
+
+The menu and pause screens include a Graphics button. High enables shadow mapping, floating-point bloom, drifting dust and up to 1.5× pixel density. Low uses a single scene pass at 1× density with contact shading. The choice is saved locally. The smoke test accepts `LOW=1 node check.mjs` for low quality.
+
+The GLBs and PBR maps ship from public/art with no runtime downloads from third parties. To substitute a compatible asset, change its path or base name in the assets object in src/art.tsx. Each GLB uses a Y-up skeleton facing +Z and six clips named idle, run, jump, slide, stumble and caught. Both sets of PBR maps use diff, nor_gl and rough suffixes. See [CREDITS.md](CREDITS.md) for licensing and source links.
+
+Next stage covers remaining characters, final UI, audio and device performance testing.

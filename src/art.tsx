@@ -1,0 +1,177 @@
+import { useMemo, useEffect, useRef } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
+import { useGLTF, useTexture } from "@react-three/drei";
+import * as T from "three";
+import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
+import { config } from "./config";
+import type { Session } from "./session";
+
+const assets = {
+  david: "/art/David.glb",
+  goliath: "/art/Goliath.glb",
+  walls: "sandstone_blocks_05",
+  road: "cobblestone_floor_01",
+};
+export function useArt() {
+  const [david, goliath] = useGLTF([assets.david, assets.goliath]);
+  const maps = useTexture(
+    [assets.walls, assets.road].flatMap((k) =>
+      ["diff", "nor_gl", "rough"].map(
+        (type) => "/art/" + k + "_" + type + ".webp",
+      ),
+    ),
+  );
+  return useMemo(() => {
+    function stone(i: number) {
+      const [map, normalMap, roughnessMap] = maps.slice(i, i + 3);
+      for (const t of [map, normalMap, roughnessMap]) {
+        t.wrapS = t.wrapT = T.RepeatWrapping;
+        t.anisotropy = 4;
+        t.needsUpdate = true;
+      }
+      map.colorSpace = T.SRGBColorSpace;
+      const m = new T.MeshStandardMaterial({
+        map,
+        normalMap,
+        roughnessMap,
+        vertexColors: true,
+        normalScale: new T.Vector2(0.68, 0.68),
+      });
+      return m;
+    }
+    return {
+      hero: actor(david, 0.89),
+      giant: actor(goliath, 1.1),
+      walls: stone(0),
+      paving: stone(3),
+    };
+  }, [david, goliath, ...maps]);
+}
+type Motion = "idle" | "run" | "slide" | "jump" | "caught" | "stumble";
+function actor(
+  model: { scene: T.Group; animations: T.AnimationClip[] },
+  scale: number,
+) {
+  const body = new T.Group();
+  const rig = model.scene;
+  rig.rotation.y = Math.PI;
+  rig.scale.setScalar(scale);
+  rig.traverse((m) => {
+    if (m instanceof T.Mesh) {
+      m.castShadow = true;
+      m.frustumCulled = false;
+    }
+  });
+  body.add(rig);
+  const mixer = new T.AnimationMixer(rig);
+  const actions = new Map(
+    model.animations.map((clip) => [clip.name, mixer.clipAction(clip)]),
+  );
+  let current: T.AnimationAction | undefined;
+  function animate(name: Motion, dt: number, speed: number) {
+    const action = actions.get(name)!;
+    if (action !== current) {
+      const blend = name === "slide" ? 0.055 : 0.105;
+      current?.fadeOut(blend);
+      action.reset();
+      if (name === "stumble" || name === "caught") {
+        action.setLoop(T.LoopOnce, 1);
+        action.clampWhenFinished = true;
+        action.setDuration(name === "stumble" ? config.stumble : config.caught);
+      }
+      if (current) action.fadeIn(blend);
+      action.play();
+      current = action;
+    }
+    if (name === "run")
+      action.timeScale = 1.32 + 0.06 * (speed - config.startSpeed);
+    mixer.update(dt);
+  }
+  return { body, animate };
+}
+export function dust() {
+  const points = new Float32Array(3 * 220);
+  for (let i = 0; i < points.length; i += 3) {
+    points[i] = (Math.random() - 0.5) * 12;
+    points[i + 1] = Math.random() * 5;
+    points[i + 2] = -Math.random() * 26;
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.BufferAttribute(points, 3));
+  return new T.Points(
+    g,
+    new T.PointsMaterial({
+      color: 0xffe3a2,
+      size: 0.034,
+      transparent: true,
+      opacity: 0.68,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+    }),
+  );
+}
+
+// One HDR scene pass and a soft highlight filter. Preserve the transparent sky.
+export function Renderer({ game, low }: { game: Session; low: boolean }) {
+  const last = useRef("");
+
+  const gl = useThree((s) => s.gl);
+  const { target, quad, size } = useMemo(() => {
+    const target = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType });
+    const size = new T.Vector2();
+    const quad = new FullScreenQuad(
+      new T.ShaderMaterial({
+        uniforms: { frame: { value: target.texture }, size: { value: size } },
+        vertexShader:
+          "varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}",
+        fragmentShader: `
+ uniform sampler2D frame;uniform vec2 size;varying vec2 v;
+ void main(){
+ vec4 base=texture2D(frame,v);
+ vec3 bloom=vec3(0.);
+ for(int i=0;i<12;i++){
+ float a=float(i)*2.4;
+ vec2 offset=vec2(cos(a),sin(a))*(1.+float(i)*.54)/size;
+ vec3 s=texture2D(frame,v+offset).rgb;
+ bloom+=max(s-.91,0.);
+ }
+ gl_FragColor=vec4(base.rgb+bloom*.032,base.a);
+ #include <tonemapping_fragment>
+ #include <colorspace_fragment>
+ }`,
+      }),
+    );
+    return { target, quad, size };
+  }, []);
+  useEffect(
+    () => () => {
+      target.dispose();
+      quad.material.dispose();
+      quad.dispose();
+    },
+    [target, quad],
+  );
+  useFrame(({ scene, camera }) => {
+    gl.getDrawingBufferSize(size);
+    // Leave the last frame on screen when only the HTML timer changes.
+    const frozen =
+      game.paused ||
+      (game.phase === "quiz" && !game.saved) ||
+      game.phase === "gameOver";
+    const key = frozen
+      ? [game.phase, game.paused, low, size.x, size.y].join("/")
+      : "";
+    if (frozen && last.current === key) return;
+    last.current = key;
+    if (low) {
+      gl.render(scene, camera);
+      return;
+    }
+    target.setSize(size.x, size.y);
+    gl.setRenderTarget(target);
+    gl.render(scene, camera);
+    gl.setRenderTarget(null);
+    quad.render(gl);
+  }, 1);
+  return null;
+}

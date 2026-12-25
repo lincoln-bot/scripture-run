@@ -6,7 +6,8 @@ import { create } from "zustand";
 import * as T from "three";
 import { config as c } from "./config";
 import { kinds, type Action } from "./game";
-import { goliath, david, town, road, coin, obstacle } from "./models";
+import { useArt, Renderer, dust } from "./art";
+import { town, road, coin, obstacle } from "./models";
 import "@fontsource/cinzel/latin-900.css";
 import "@fontsource/barlow-condensed/latin-700.css";
 import "./style.css";
@@ -33,11 +34,10 @@ function answer(index: number) {
   previous = now;
   game.answer(index);
 }
-function world() {
+function world({ hero, giant, paving, walls }: ReturnType<typeof useArt>) {
   const scene = new T.Group();
-  const hero = david(),
-    tiles = road(),
-    houses = town();
+  const tiles = road(paving),
+    houses = town(walls);
   const roads = Array.from({ length: 5 }, () => tiles.clone()),
     towns = [houses, houses.clone(), houses.clone()];
   const shadow = new T.Mesh(
@@ -52,7 +52,12 @@ function world() {
   shadow.scale.set(0.54, 0.32, 1);
   const blocks = kinds.map(obstacle),
     token = coin();
-  const giant = goliath();
+  for (const block of blocks) block.castShadow = block.receiveShadow = true;
+  const motes = dust();
+  const tokens = new T.InstancedMesh(token.geometry, token.material, 36);
+  tokens.frustumCulled = false;
+  const transform = new T.Object3D();
+  scene.add(motes, tokens);
   scene.add(giant.body);
   const rows = game.run.rows.map(() => {
     const group = new T.Group();
@@ -64,16 +69,37 @@ function world() {
         return a;
       }),
     );
-    const coins = Array.from({ length: 6 }, () => token.clone());
-    group.add(...coins);
     scene.add(group);
-    return { group, props, coins };
+    return { group, props };
   });
   scene.add(hero.body, shadow, ...roads, ...towns);
-  return { scene, giant, hero, shadow, roads, towns, rows };
+  return {
+    scene,
+    giant,
+    hero,
+    shadow,
+    roads,
+    towns,
+    rows,
+    motes,
+    tokens,
+    transform,
+  };
 }
-function Course() {
-  const { scene, giant, hero, shadow, roads, towns, rows } = useMemo(world, []);
+function Course({ low }: { low: boolean }) {
+  const art = useArt();
+  const {
+    scene,
+    giant,
+    hero,
+    shadow,
+    roads,
+    towns,
+    rows,
+    motes,
+    tokens,
+    transform,
+  } = useMemo(() => world(art), [art]);
   const cam = useRef<T.PerspectiveCamera>(null!);
   useFrame(({ size }) => {
     const now = performance.now();
@@ -109,48 +135,72 @@ function Course() {
     camera.rotation.x = -c.pitch;
     camera.updateProjectionMatrix();
     roads.forEach((m, i) => (m.position.z = (d % 24) + 12 - i * 24));
-    towns.forEach((m, i) => (m.position.z = (d % 48) + 12 - i * 48));
-    rows.forEach(({ group, props, coins }, i) => {
+    towns.forEach((m, i) => {
+      m.position.z = (d % 48) + 12 - i * 48;
+      m.visible = m.position.z > -74;
+    });
+    tokens.count = 0;
+    rows.forEach(({ group, props }, i) => {
       const row = run.rows[i];
       group.position.z = d - row.z;
       group.visible = group.position.z > -69;
       props.forEach((lane, j) =>
         lane.forEach((m, k) => (m.visible = row.blocks[j] === kinds[k])),
       );
-      coins.forEach((m, j) => {
-        m.visible = !(row.coins & (1 << j));
-        m.position.set(
+      for (let j = 0; j < 6; j++) {
+        const z = group.position.z + 5 + j * 1.85;
+        if (row.coins & (1 << j) || z > 6 || z < -63) continue;
+        transform.position.set(
           (row.trail - 1) * c.lane,
           0.63 + 0.065 * Math.sin(time * 3 + j),
-          5 + j * 1.85,
+          z,
         );
-        m.rotation.y = time * 3.4 + j * 0.36;
-      });
+        transform.rotation.y = time * 3.4 + j * 0.36;
+        transform.updateMatrix();
+        tokens.setMatrixAt(tokens.count++, transform.matrix);
+      }
     });
-    const { body, limbs, scarf } = hero;
-    const stride = phase === "menu" ? 0 : Math.sin(d * 1.55),
-      low = run.slide > 0;
-    body.position.set(
-      run.x,
-      run.y + (low ? 0.26 : 0.055 * Math.abs(stride)),
-      0,
+    tokens.instanceMatrix.needsUpdate = true;
+    motes.visible = !low;
+    motes.position.set(
+      Math.sin(time) * 0.68,
+      Math.sin(time * 0.6) * 0.22,
+      d % 26,
     );
-    body.rotation.set(
-      low ? -1.22 : run.hit ? 0.37 : -0.09,
-      0,
-      -(run.lane * c.lane - run.x) * 0.14,
+    const pos = motes.geometry.getAttribute("position");
+    for (let i = 0; i < pos.count; i++) {
+      const z = pos.getZ(i) + motes.position.z;
+      if (z > 4) pos.setZ(i, pos.getZ(i) - 26);
+      if (z < -22) pos.setZ(i, pos.getZ(i) + 26);
+    }
+    pos.needsUpdate = true;
+    motes.frustumCulled = false;
+    hero.body.position.set(run.x, run.y, 0);
+    hero.body.rotation.z = -(run.lane * c.lane - run.x) * 0.095;
+    const motion =
+      phase === "caught" || phase === "gameOver"
+        ? "caught"
+        : phase === "stumbling"
+          ? "stumble"
+          : !active
+            ? "idle"
+            : run.slide > 0
+              ? "slide"
+              : run.air >= 0
+                ? "jump"
+                : "run";
+    hero.animate(motion, dt, run.speed);
+    giant.animate(
+      phase === "caught"
+        ? "caught"
+        : active || phase === "stumbling"
+          ? "run"
+          : "idle",
+      dt,
+      run.speed,
     );
-    body.scale.y = low ? 0.78 : 1;
-    limbs.forEach(
-      (l, i) =>
-        (l.rotation.x =
-          (i === 0 || i === 3 ? 1 : -1) *
-          (low ? 0.14 : run.y > 0 ? 0.83 : stride * 0.69)),
-    );
-    scarf.rotation.x = Math.sin(time * 7) * 0.24;
-    scarf.rotation.y = active ? 0.77 : 0.26;
-
     shadow.position.set(run.x, 0.037, 0);
+    shadow.material.opacity = (low ? 0.35 : 0.17) / (1 + run.y);
     const stumble = phase === "stumbling" ? 1 - remaining / c.stumble : 0;
     const caught = phase === "caught" ? 1 - remaining / c.caught : 0;
     const approach =
@@ -165,13 +215,8 @@ function Course() {
               ? caught
               : 1
             : 0;
-    if (stumble || caught) {
-      body.rotation.x = -0.09 - stumble * 0.85 - caught * 0.62;
-      body.rotation.z = 0.23 * Math.sin(stumble * 9) + caught * 0.35;
-      limbs[1].rotation.x = limbs[3].rotation.x = stumble * 1.6 + caught * 2;
-    }
     giant.body.visible = phase !== "menu" && phase !== "gameOver";
-    const scale = 0.8 - portrait * 0.17;
+    const scale = 0.73 - portrait * 0.18;
     const tan = Math.tan((camera.fov * Math.PI) / 360);
     const gap =
       (camera.position.y - scale * 2.68) /
@@ -190,12 +235,6 @@ function Course() {
       T.MathUtils.lerp(camera.position.z - gap, 1.05, approach),
     );
     giant.body.rotation.y = -0.18;
-    giant.arms.forEach(
-      (arm, i) =>
-        (arm.rotation.x = caught
-          ? 1.65 * caught
-          : Math.sin(chase) * (i ? 1 : -1) * 0.85),
-    );
     if (phase === "caught" && game.revives < c.maxRevives)
       giant.body.position.z = 1.05 - caught * 0.52;
     const bar = document.getElementById("bar");
@@ -217,14 +256,30 @@ function Course() {
   return (
     <>
       <PerspectiveCamera ref={cam} makeDefault near={0.08} far={95} />
-      <fog attach="fog" args={["#ffc397", 9, 64]} />
-      <hemisphereLight args={["#fff2df", "#ffc7bd", 1.68]} />
+      <fog attach="fog" args={["#ffb377", 11, 74]} />
+      <hemisphereLight args={["#ffece5", "#ffb482", 1.63]} />
       <directionalLight
-        position={[-5, 8, -4]}
+        castShadow={!low}
+        shadow-mapSize={[1024, 1024]}
+        shadow-bias={-0.00035}
+        shadow-normalBias={0.026}
+        shadow-radius={3}
+        shadow-camera-left={-13}
+        shadow-camera-right={13}
+        shadow-camera-top={14}
+        shadow-camera-bottom={-14}
+        shadow-camera-far={55}
+        position={[12, 12, -10]}
         color="#ffde98"
-        intensity={2.35}
+        intensity={3.12}
+      />
+      <directionalLight
+        position={[-6, 4, 4]}
+        intensity={1.12}
+        color="#ffe4d9"
       />
       <primitive object={scene} />
+      <Renderer low={low} game={game} />
     </>
   );
 }
@@ -240,6 +295,14 @@ const actions: Record<string, Action> = {
   ArrowDown: "slide",
 };
 function App() {
+  const [low, setLow] = React.useState(() => {
+    try {
+      return localStorage.getItem("covenant.low") === "1";
+    } catch {
+      return false;
+    }
+  });
+
   useGame();
   const { phase, paused, question: q, selected, run } = game;
   const ready = phase === "menu",
@@ -328,8 +391,15 @@ function App() {
       onPointerCancel={() => (touch.current = null)}
     >
       <div className="sky" />
-      <Canvas dpr={[1, 1.5]} gl={{ alpha: true, antialias: true }}>
-        <Course />
+      <Canvas
+        shadows={low ? false : "percentage"}
+        dpr={low ? 1 : [1, 1.5]}
+        gl={{ alpha: true, antialias: false }}
+        onCreated={({ gl }) => {
+          if (!gl.extensions.has("EXT_color_buffer_float")) setLow(true);
+        }}
+      >
+        <Course low={low} />
       </Canvas>
       <header className="absolute flex items-center gap-2">
         <div className="stat">
@@ -360,6 +430,21 @@ function App() {
               </svg>
             </button>
           </>
+        )}
+        {(ready || paused) && (
+          <button
+            className="stat quality ml-auto"
+            aria-pressed={low}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              setLow(!low);
+              try {
+                localStorage.setItem("covenant.low", low ? "0" : "1");
+              } catch {}
+            }}
+          >
+            Graphics · {low ? "Low" : "High"}
+          </button>
         )}
       </header>
       {playing && (

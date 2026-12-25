@@ -1,0 +1,50 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+const asset = (name) =>
+  readFile(new URL("../public/art/" + name, import.meta.url));
+for (const name of ["David", "Goliath"])
+  test(
+    name + " contains skinned meshes and six self-contained skeletal clips",
+    async () => {
+      const bytes = await asset(name + ".glb");
+      assert.equal(bytes.toString("ascii", 0, 4), "glTF");
+      assert.equal(bytes.readUInt32LE(8), bytes.length);
+      const doc = JSON.parse(
+        bytes.toString("utf8", 20, 20 + bytes.readUInt32LE(12)),
+      );
+      assert.ok(
+        doc.nodes.some((n) => n.mesh !== undefined && n.skin !== undefined),
+      );
+      const joints = new Set(doc.skins.flatMap((s) => s.joints));
+      assert.ok(joints.size > 15);
+      assert.ok(doc.images.every((i) => i.bufferView !== undefined));
+      for (const clip of [
+        "idle",
+        "run",
+        "jump",
+        "slide",
+        "stumble",
+        "caught",
+      ]) {
+        const anim = doc.animations.find((a) => a.name === clip);
+        assert.ok(
+          anim.channels.some(
+            (ch) =>
+              joints.has(ch.target.node) &&
+              ch.target.path === "rotation" &&
+              doc.accessors[anim.samplers[ch.sampler].input].count > 1,
+          ),
+          clip,
+        );
+      }
+    },
+  );
+test("stone and paving each ship with three compressed maps", async () => {
+  for (const name of ["sandstone_blocks_05", "cobblestone_floor_01"]) {
+    for (const suffix of ["diff", "nor_gl", "rough"]) {
+      const bytes = await asset(name + "_" + suffix + ".webp");
+      assert.equal(bytes.toString("ascii", 8, 12), "WEBP");
+    }
+  }
+});

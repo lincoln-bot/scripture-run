@@ -35,6 +35,7 @@ async function answer(correct, keyboard) {
 }
 try {
   await p.goto(process.env.URL ?? "http://localhost:3000");
+  if (process.env.LOW) await p.locator(".quality").click();
   await p.locator(".start").tap();
   await phase("running");
   await p.waitForFunction(
