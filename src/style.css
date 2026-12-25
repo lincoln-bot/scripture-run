@@ -1,0 +1,259 @@
+@import "tailwindcss";
+main {
+  background: linear-gradient(
+    #744570 0%,
+    #e07661 17%,
+    #ffb267 27%,
+    #ffdfa1 36%,
+    #ffbc93 45%
+  );
+  color: #fff4da;
+  font-family: "Barlow Condensed", sans-serif;
+  font-weight: 700;
+}
+.sky {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    circle at 65% 31%,
+    #fffad1 0 4vh,
+    #ffe39180 4.2vh,
+    transparent 18vh
+  );
+}
+.sky:after,
+.sky:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #d68173;
+  clip-path: polygon(
+    0 23%,
+    7% 24%,
+    8% 28%,
+    16% 27%,
+    19% 32%,
+    31% 30%,
+    35% 35%,
+    45% 37%,
+    59% 34%,
+    65% 36%,
+    73% 30%,
+    78% 29%,
+    79% 26%,
+    89% 27%,
+    91% 21%,
+    100% 20%,
+    100% 100%,
+    0 100%
+  );
+}
+.sky:before {
+  transform: scaleX(-1) translateY(-4%);
+  opacity: 0.4;
+}
+header {
+  top: max(18px, env(safe-area-inset-top));
+  left: 4%;
+  right: 4%;
+  font-size: 22px;
+}
+.stat,
+.pause {
+  background: #371f2bbc;
+  border: 1px solid #ffdb8888;
+  box-shadow: 0 2px 2px #49203244;
+  border-radius: 12px;
+  padding: 2px 15px;
+}
+.stat {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 77px;
+  justify-content: center;
+}
+i {
+  display: block;
+  background: #f0a400;
+  border: 2px solid #ffdb4a;
+  border-radius: 50%;
+  width: 21px;
+  height: 21px;
+  box-shadow: 0 2px #af5d1d;
+  display: grid;
+  place-items: center;
+}
+i:after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  transform: rotate(45deg);
+  background: #fff489;
+}
+button {
+  cursor: pointer;
+  transition:
+    transform 0.18s,
+    filter 0.18s;
+}
+.pause {
+  width: 50px;
+  height: 50px;
+}
+button:hover {
+  filter: brightness(1.15);
+  transform: scale(1.035);
+}
+button:active {
+  transform: scale(0.96);
+}
+.title {
+  position: absolute;
+  top: 2%;
+  width: 100%;
+  filter: drop-shadow(0 4px 5px #63253570);
+}
+h1 {
+  font:
+    900 min(9.4vw, 10vh)/1.15 Cinzel,
+    serif;
+  letter-spacing: -0.025em;
+  color: #fff2c1;
+  text-transform: uppercase;
+  text-shadow:
+    0 0.044em #be672e,
+    0 0.082em #632139,
+    0 0.102em #632139;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 0.028em #793337;
+}
+.ornament,
+.sub {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: #ffdb80;
+  font: 900 3.6vh/1 Cinzel;
+}
+.ornament:before,
+.ornament:after,
+.sub:before,
+.sub:after {
+  content: "";
+  height: 2px;
+  width: min(13vw, 155px);
+  background: linear-gradient(90deg, transparent, #ffd987);
+}
+.ornament:after,
+.sub:after {
+  transform: scaleX(-1);
+}
+.sub {
+  font: 700 clamp(17px, 2.7vh, 28px) "Barlow Condensed";
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
+  text-transform: uppercase;
+  color: #fff6d2;
+  text-shadow: 0 2px 2px #742e27;
+  margin-top: 0.8vh;
+}
+.sub:after,
+.sub:before {
+  width: 7vw;
+}
+section {
+  background: linear-gradient(transparent 68%, #431e2338 79%, #361623ed 100%);
+  animation: appear 0.25s;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+footer {
+  bottom: max(2.9vh, env(safe-area-inset-bottom));
+}
+.start,
+.start span {
+  clip-path: polygon(5% 0, 95% 0, 100% 50%, 95% 100%, 5% 100%, 0 50%);
+}
+.start {
+  padding: 3px;
+  background: linear-gradient(#fff1a2, #ffa827);
+  width: min(75vw, 330px);
+  height: clamp(54px, 8.4vh, 82px);
+}
+.start span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  height: 100%;
+  background: linear-gradient(#169491, #065362);
+  box-shadow:
+    inset 0 3px #57bfae,
+    inset 0 -5px #053944;
+  text-shadow: 0 2px #063844;
+  text-transform: uppercase;
+  font-size: clamp(22px, 3.8vh, 36px);
+  letter-spacing: 0.094em;
+}
+.keys,
+.swipe {
+  margin-top: 1.8vh;
+  font-size: 18px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+kbd {
+  border: 1px solid #ffdfa7a8;
+  border-radius: 5px;
+  padding: 0 4px;
+  margin-right: 3px;
+  font: 17px sans-serif;
+  background: #31142470;
+}
+.swipe {
+  display: none;
+}
+@media (pointer: coarse), (max-width: 600px) {
+  .keys {
+    display: none;
+  }
+  .swipe {
+    display: block;
+    font-size: 16px;
+  }
+  .title {
+    top: 10%;
+  }
+  header {
+    font-size: 18px;
+  }
+}
+@media (max-height: 540px) {
+  .keys,
+  .swipe,
+  .ornament {
+    display: none;
+  }
+  .start {
+    height: 44px;
+    width: 205px;
+  }
+  header {
+    top: 5px;
+    font-size: 16px;
+    left: 1%;
+    right: 1%;
+  }
+  .stat {
+    min-width: 48px;
+    padding: 3px;
+  }
+  .title {
+    top: 4%;
+  }
+}
