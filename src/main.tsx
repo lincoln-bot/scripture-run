@@ -18,6 +18,7 @@ import "@fontsource/barlow-condensed/latin-700.css";
 import "./style.css";
 import { pursuit } from "./pursuit";
 import { Session } from "./session";
+import { shadeStreet } from "./mobile";
 import { softwareRenderer } from "./compat";
 const android = /Android/i.test(navigator.userAgent);
 const safe = new URLSearchParams(location.search).get("safe") === "1";
@@ -64,9 +65,14 @@ function answer(index: number) {
   previous = now;
   game.answer(index);
 }
-function world({ paving, walls }: ReturnType<typeof useArt>) {
+function world({
+  paving,
+  walls,
+  compact,
+  software,
+}: ReturnType<typeof useArt>) {
   const scene = new T.Group();
-  const path = track(paving, walls);
+  const path = track(paving, walls, compact);
   scene.add(path.root);
   const shadow = new T.Mesh(
     new T.CircleGeometry(1, 20),
@@ -79,7 +85,7 @@ function world({ paving, walls }: ReturnType<typeof useArt>) {
   shadow.rotation.x = -Math.PI / 2;
   shadow.scale.set(0.54, 0.32, 1);
   const blocks = kinds.map(obstacle),
-    token = coin();
+    token = coin(compact);
   for (const block of blocks) block.castShadow = block.receiveShadow = true;
   const motes = dust();
   const tokens = new T.InstancedMesh(
@@ -106,6 +112,7 @@ function world({ paving, walls }: ReturnType<typeof useArt>) {
     path.root.add(group);
     return { group, props };
   });
+  if (compact && !software) shadeStreet(path.root);
   scene.add(shadow);
   return {
     scene,
@@ -151,7 +158,7 @@ function Course({
     return () => cancelAnimationFrame(frame);
   }, [onReady]);
   const cam = useRef<T.PerspectiveCamera>(null!);
-  useFrame(({ size, setDpr, viewport }) => {
+  useFrame(({ gl, size, setDpr, viewport }) => {
     const now = performance.now();
     const elapsed = Math.max(0, (now - previous) / 1000);
     previous = now;
@@ -173,7 +180,8 @@ function Course({
             output.textContent =
               Math.round(sample.frames / sample.total) +
               " fps · " +
-              viewport.dpr.toFixed(2) +
+              (art.software ? "CPU " : "GPU ") +
+              (gl.domElement.width / size.width).toFixed(2) +
               "×";
           sample.frames = sample.total = 0;
         }
@@ -181,16 +189,29 @@ function Course({
       const stats = quality.current;
       stats.frames++;
       stats.total += elapsed;
-      if (stats.frames >= 90) {
+      if (
+        "adaptFrameTime" in gl &&
+        typeof gl.adaptFrameTime === "function" &&
+        stats.frames >= 12
+      ) {
+        gl.adaptFrameTime(stats.total / stats.frames, size.width, size.height);
+        stats.total = stats.frames = 0;
+      } else if (!art.software && stats.frames >= (android && low ? 12 : 90)) {
         const average = stats.total / stats.frames;
-        const min = low ? 0.72 : 0.85,
+        const min = low ? (android ? 0.5 : 0.72) : 0.85,
           max = low ? 1 : Math.min(window.devicePixelRatio, 1.5);
         const next = Math.max(
           min,
           Math.min(
             max,
             viewport.dpr +
-              (average > 0.023 ? -0.15 : average < 0.0175 ? 0.05 : 0),
+              (average > 0.04
+                ? -0.23
+                : average > 0.023
+                  ? -0.12
+                  : average < 0.0175
+                    ? 0.04
+                    : 0),
           ),
         );
         if (next !== viewport.dpr) setDpr(next);
@@ -333,14 +354,16 @@ function Course({
       const gap = d - row.z;
       path.place(group, row.z, 0, 0);
       group.visible =
-        gap > -69 && (row.z < run.turns.center || run.turns.plant !== null);
+        gap > (art.compact ? -47 : -69) &&
+        (row.z < run.turns.center || run.turns.plant !== null);
       props.forEach((lane, j) =>
         lane.forEach((m, k) => (m.visible = row.blocks[j] === kinds[k])),
       );
       for (let j = 0; j < coinsPerRow; j++) {
         const lead = coinLead(row, j),
           z = gap + lead;
-        if (row.coins & (1 << j) || z > 6 || z < -63) continue;
+        if (row.coins & (1 << j) || z > 6 || z < (art.compact ? -43 : -63))
+          continue;
         const at = row.z - lead;
         if (at >= run.turns.at && run.turns.plant === null) continue;
         path.place(
@@ -356,19 +379,21 @@ function Course({
     });
     tokens.instanceMatrix.needsUpdate = true;
     motes.visible = !low;
-    motes.position.set(
-      Math.sin(time) * 0.68,
-      Math.sin(time * 0.6) * 0.22,
-      d % 26,
-    );
-    const pos = motes.geometry.getAttribute("position");
-    for (let i = 0; i < pos.count; i++) {
-      const z = pos.getZ(i) + motes.position.z;
-      if (z > 4) pos.setZ(i, pos.getZ(i) - 26);
-      if (z < -22) pos.setZ(i, pos.getZ(i) + 26);
+    if (!low) {
+      motes.position.set(
+        Math.sin(time) * 0.68,
+        Math.sin(time * 0.6) * 0.22,
+        d % 26,
+      );
+      const pos = motes.geometry.getAttribute("position");
+      for (let i = 0; i < pos.count; i++) {
+        const z = pos.getZ(i) + motes.position.z;
+        if (z > 4) pos.setZ(i, pos.getZ(i) - 26);
+        if (z < -22) pos.setZ(i, pos.getZ(i) + 26);
+      }
+      pos.needsUpdate = true;
+      motes.frustumCulled = false;
     }
-    pos.needsUpdate = true;
-    motes.frustumCulled = false;
     const dropOnHit =
       phase === "stumbling"
         ? c.stumble - remaining
@@ -513,7 +538,7 @@ function Course({
   return (
     <>
       <PerspectiveCamera ref={cam} makeDefault near={0.08} far={95} />
-      <fog attach="fog" args={["#ffb377", 11, 74]} />
+      <fog attach="fog" args={["#ffb377", 11, art.compact ? 47 : 74]} />
       <hemisphereLight args={["#ffece5", "#ffb482", 1.63]} />
       <directionalLight
         castShadow={!low}
@@ -704,7 +729,7 @@ function App() {
       <div className={preview ? "studio" : "sky"} />
       <Canvas
         shadows={low ? false : "percentage"}
-        dpr={low ? 1 : [1, 1.5]}
+        dpr={low ? (android ? 0.78 : 1) : [1, 1.5]}
         gl={createRenderer}
         onCreated={({ gl }) => {
           gl.domElement.addEventListener("webglcontextlost", (e) => {

@@ -34,7 +34,7 @@ export function useArt() {
       for (const t of [map, normalMap, roughnessMap]) {
         if (!t) continue;
         t.wrapS = t.wrapT = T.RepeatWrapping;
-        t.anisotropy = 4;
+        t.anisotropy = compact ? 1 : 4;
         t.needsUpdate = true;
       }
       map.colorSpace = T.SRGBColorSpace;
@@ -48,6 +48,8 @@ export function useArt() {
       return m;
     }
     return {
+      compact,
+      software,
       walls: stone(0),
       paving: stone(compact ? 1 : 3),
     };
@@ -55,9 +57,12 @@ export function useArt() {
 }
 
 export function usePair(runner: Runner) {
+  const folder = useThree((s) => "software" in s.gl)
+    ? "/models/compact/"
+    : "/models/";
   const [hero, chaser] = useGLTF([
-    "/models/" + runner.name + ".glb",
-    (runner.asset === "Goliath" ? "/models/" : "/art/") + runner.asset + ".glb",
+    folder + runner.name + ".glb",
+    (runner.asset === "Goliath" ? folder : "/art/") + runner.asset + ".glb",
   ]);
   return useMemo(
     () => ({

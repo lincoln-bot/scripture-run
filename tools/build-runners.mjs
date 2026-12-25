@@ -9,6 +9,9 @@ globalThis.FileReader = class {
 };
 const { sin, cos, PI } = Math,
   tau = 2 * PI;
+const compact = process.argv.includes("--compact");
+const folder = compact ? "public/models/compact/" : "public/models/";
+fs.mkdirSync(folder, { recursive: true });
 for (const name of ["David", "Samson", "Daniel", "Jonah", "Goliath"]) {
   const boy = name === "David",
     strong = name === "Samson",
@@ -60,6 +63,7 @@ for (const name of ["David", "Samson", "Daniel", "Jonah", "Goliath"]) {
   // Cross-sections in bind space. Profile entries specify height, half-width,
   // front/back radius, displacements and optional secondary skin influence.
   function skinPart(b, col, x, z, rows, n = 14, fold = 0) {
+    if (compact) n = n >= 14 ? 8 : n >= 10 ? 6 : 4;
     const start = P.length / 3;
     for (let j = 0; j < rows.length; j++) {
       const [y, w, h, dx = 0, dz = 0, b2 = b, mix = 0] = rows[j];
@@ -652,6 +656,6 @@ for (const name of ["David", "Samson", "Daniel", "Jonah", "Goliath"]) {
     binary: true,
     animations: clips,
   });
-  fs.writeFileSync("public/models/" + name + ".glb", Buffer.from(data));
+  fs.writeFileSync(folder + name + ".glb", Buffer.from(data));
   console.log(name, F.length / 3, data.byteLength);
 }

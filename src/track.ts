@@ -8,11 +8,13 @@ const half = Math.PI / 2;
 export function track(
   paving: T.MeshStandardMaterial,
   walls: T.MeshStandardMaterial,
+  compact = false,
 ) {
   const root = new T.Group();
-  const tile = road(paving),
-    houses = town(walls),
+  const tile = road(paving, compact),
+    houses = town(walls, compact),
     corner = junction(paving, walls);
+  const reach = compact ? 49 : 78;
   const roads = Array.from({ length: 15 }, () => tile.clone());
   const towns = Array.from({ length: 8 }, () => houses.clone());
   root.add(...roads, ...towns, corner.group);
@@ -38,12 +40,12 @@ export function track(
     }
     for (let i = 0; i < n; i++) {
       const u = 5 + i * step;
-      if (u + step < along - 13 || u > along + 78) continue;
+      if (u + step < along - 13 || u > along + reach) continue;
       place(roads[ri++], u, step / 24);
     }
     for (let i = 0; i < m; i++) {
       const u = 22 + i * block;
-      if (u + block < along - 14 || u > along + 78) continue;
+      if (u + block < along - 14 || u > along + reach) continue;
       place(towns[ti++], u, block / 48);
     }
   }
@@ -77,7 +79,7 @@ export function track(
       0,
       x * Math.sin(yaw) - z * Math.cos(yaw),
     );
-    corner.group.visible = back < 79;
+    corner.group.visible = back < reach + 1;
     const reveal = T.MathUtils.smoothstep(
       c.turnReaction +
         0.09 -

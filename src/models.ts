@@ -16,7 +16,10 @@ const gold = "#ffba38",
   jade = "#087779",
   sand = "#e3a075",
   cream = "#ffdb98";
-function batch(surface = material, repeat = 0) {
+function batch(
+  surface: T.MeshBasicMaterial | T.MeshStandardMaterial = material,
+  repeat = 0,
+) {
   const parts: T.BufferGeometry[] = [];
   function add(
     color: string,
@@ -51,26 +54,47 @@ function batch(surface = material, repeat = 0) {
   }
   return { add, finish: () => new T.Mesh(mergeGeometries(parts), surface) };
 }
-export function road(paving: T.MeshStandardMaterial) {
+export function road(paving: T.MeshStandardMaterial, compact = false) {
   const pavement = batch(paving, 3);
   pavement.add("#ffeedd", 0, -0.07, -12, 6.6, 0.14, 24);
 
   const { add: b, finish } = batch();
   b("#ac775d", 0, -0.18, -12, 7.6, 0.28, 24);
-  for (let i = 0; i < 16; i++) {
-    const z = -0.75 - i * 1.5;
+  if (compact) {
+    const paint = new T.PlaneGeometry().rotateX(-Math.PI / 2);
     for (const s of [-1, 1]) {
-      b("#fff0bb", s * c.lane * 0.5, 0.01, z, 0.068, 0.01, 0.83);
-      b("#9f5941", s * 3.16, 0.01, z, 0.09, 0.014, 1.51);
-      b(cream, s * 3.05, 0.01, z, 0.035, 0.015, 1.51);
-      b(i % 2 ? sand : "#f7bd81", s * 3.57, 0.06, z, 0.65, 0.28, 1.47);
-      b("#b46a52", s * 3.82, -2, z, 0.28, 4, 1.5);
-      if (i % 3 === 1) {
-        b(sand, s * 3.59, 0.39, z, 0.62, 0.6, 0.74);
-        b(cream, s * 3.59, 0.72, z, 0.7, 0.1, 0.81);
+      for (let i = 0; i < 16; i++)
+        b(
+          "#fff0bb",
+          s * c.lane * 0.5,
+          0.014,
+          -0.75 - i * 1.5,
+          0.068,
+          1,
+          0.83,
+          paint,
+        );
+      b(cream, s * 3.05, 0.014, -12, 0.04, 1, 24, paint);
+      b("#bd7757", s * 3.62, -1.91, -12, 0.82, 4, 24);
+      b(sand, s * 3.57, 0.11, -12, 0.65, 0.19, 24);
+      for (let i = 0; i < 6; i++)
+        b(cream, s * 3.58, 0.31, -2 - i * 4, 0.59, 0.37, 0.71);
+    }
+  } else
+    for (let i = 0; i < 16; i++) {
+      const z = -0.75 - i * 1.5;
+      for (const s of [-1, 1]) {
+        b("#fff0bb", s * c.lane * 0.5, 0.01, z, 0.068, 0.01, 0.83);
+        b("#9f5941", s * 3.16, 0.01, z, 0.09, 0.014, 1.51);
+        b(cream, s * 3.05, 0.01, z, 0.035, 0.015, 1.51);
+        b(i % 2 ? sand : "#f7bd81", s * 3.57, 0.06, z, 0.65, 0.28, 1.47);
+        b("#b46a52", s * 3.82, -2, z, 0.28, 4, 1.5);
+        if (i % 3 === 1) {
+          b(sand, s * 3.59, 0.39, z, 0.62, 0.6, 0.74);
+          b(cream, s * 3.59, 0.72, z, 0.7, 0.1, 0.81);
+        }
       }
     }
-  }
   const group = new T.Group(),
     base = pavement.finish(),
     edges = finish();
@@ -78,15 +102,25 @@ export function road(paving: T.MeshStandardMaterial) {
   group.add(base, edges);
   return group;
 }
-export function town(walls: T.MeshStandardMaterial) {
+export function town(walls: T.MeshStandardMaterial, compact = false) {
   const stone = batch(walls, 3);
+  // The windows are flush with the wall. A filled arch replaces the
+  // individual torus, dome, jambs and sill on small screens.
+  const outline = new T.Shape();
+  outline.moveTo(-0.5, -0.7);
+  outline.lineTo(0.5, -0.7);
+  outline.lineTo(0.5, 0.22);
+  outline.absarc(0, 0.22, 0.5, 0, Math.PI, false);
+  outline.closePath();
+  const windowFace = new T.ShapeGeometry(outline, 3);
   const arch = new T.TorusGeometry(0.42, 0.086, 4, 9, Math.PI);
   const dome = new T.SphereGeometry(1, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2);
   const frond = new T.BufferGeometry();
   const leaves = [];
-  for (let i = 0; i < 10; i++) {
-    const t = i / 10,
-      u = (i + 1) / 10;
+  const steps = compact ? 3 : 10;
+  for (let i = 0; i < steps; i++) {
+    const t = i / steps,
+      u = (i + 1) / steps;
     const y = (v: number) => v * 1.35 - v * v * 1.66;
     const w = 0.23 * Math.sin((t + 0.04) * Math.PI);
     for (const s of [-1, 1])
@@ -138,27 +172,56 @@ export function town(walls: T.MeshStandardMaterial) {
             cube,
             -side * 0.46,
           );
-          for (let j = -4; j <= 4; j++)
-            b(
-              "#da6334",
-              x + side,
-              h + 0.83,
-              z + j * 0.55,
-              0.095,
-              2.57,
-              0.095,
-              tube,
-              Math.PI / 2 - side * 0.46,
-            );
+          if (!compact)
+            for (let j = -4; j <= 4; j++)
+              b(
+                "#da6334",
+                x + side,
+                h + 0.83,
+                z + j * 0.55,
+                0.095,
+                2.57,
+                0.095,
+                tube,
+                Math.PI / 2 - side * 0.46,
+              );
         }
       }
 
       b("#c57550", x, h, z, 4.15, 0.3, 4.82);
-      for (let a = -2; a <= 2; a++)
-        b(sand, x - s * 1.8, h + 0.32, z + a * 0.94, 0.46, 0.43, 0.52);
+      if (!compact)
+        for (let a = -2; a <= 2; a++)
+          b(sand, x - s * 1.8, h + 0.32, z + a * 0.94, 0.46, 0.43, 0.52);
       for (let a = -1; a <= 1; a++) {
         const X = x - s * 2,
           Z = z + a * 1.34;
+        if (compact) {
+          b(
+            cream,
+            X - s * 0.015,
+            h - 1.12,
+            Z,
+            1,
+            1.15,
+            1,
+            windowFace,
+            0,
+            (-s * Math.PI) / 2,
+          );
+          b(
+            "#4a2730",
+            X - s * 0.045,
+            h - 1.12,
+            Z,
+            0.78,
+            0.99,
+            1,
+            windowFace,
+            0,
+            (-s * Math.PI) / 2,
+          );
+          continue;
+        }
         b("#4a2730", X, h - 1.18, Z, 0.05, 1, 0.78);
         b("#4a2730", X, h - 0.68, Z, 0.398, 0.41, 0.06, dome, 0, Math.PI / 2);
         b(cream, X, h - 0.68, Z, 1, 1, 1, arch, 0, Math.PI / 2);
@@ -167,26 +230,27 @@ export function town(walls: T.MeshStandardMaterial) {
           b(cream, X, h - 1.17, Z + 0.44 * t, 0.18, 1, 0.12);
       }
       if (i % 2 === 0) {
-        for (let a = 0; a < 9; a++)
+        for (let a = 0; a < (compact ? 5 : 9); a++)
           b(
             a % 2 ? "#ffdc9b" : i % 4 ? "#b83722" : "#087274",
             x - s * 2.61,
             h - 0.47,
-            z + (a - 4) * 0.48,
+            z + (a - (compact ? 2 : 4)) * (compact ? 0.86 : 0.48),
             1.44,
             0.08,
-            0.48,
+            compact ? 0.86 : 0.48,
             cube,
             s * 0.35,
           );
       }
       stone.add("#edbd91", s * 14, h - 2, z, 6, 12, 4.8);
-      if (i % 2) b("#e48150", s * 14, h + 4, z, 2.6, 2.3, 2.6, dome);
+      if (!compact && i % 2)
+        b("#e48150", s * 14, h + 4, z, 2.6, 2.3, 2.6, dome);
       if (i % 3 === 0) {
         const px = s * 5.6,
           H = 4.6 + i * 0.16;
         b("#915036", px, -1, z, 0.24, H * 2 + 2, 0.24, cone, s * 0.085);
-        for (let a = 0; a < 10; a++) {
+        for (let a = 0; a < (compact ? 6 : 10); a++) {
           const r = a * 2.4,
             L = 1.35 + (a % 3) * 0.26;
           b(
@@ -221,29 +285,36 @@ export function town(walls: T.MeshStandardMaterial) {
     }
   }
   // A wide ceremonial gate spans the full road, above the jump envelope.
-  const gateway = new T.TorusGeometry(4.1, 0.38, 8, 24, Math.PI);
+  const gateway = new T.TorusGeometry(
+    4.1,
+    0.38,
+    compact ? 4 : 8,
+    compact ? 12 : 24,
+    Math.PI,
+  );
   const molding = new T.TorusGeometry(4.1, 0.09, 5, 24, Math.PI);
   const gateZ = -36;
   b("#edb273", 0, 2.47, gateZ, 1, 1, 1, gateway);
-  b("#ba6034", 0, 2.47, gateZ + 0.34, 1, 1, 1, molding);
+  if (!compact) b("#ba6034", 0, 2.47, gateZ + 0.34, 1, 1, 1, molding);
   for (const sign of [-1, 1]) {
     stone.add("#fff3ce", sign * 4.24, 1.38, gateZ, 1, 3, 1.5);
     b(cream, sign * 4.24, 2.55, gateZ, 1.24, 0.39, 1.74);
     b("#984629", sign * 4.24, 2.29, gateZ, 1.16, 0.16, 1.65);
-    for (let j = 0; j < 10; j++) {
-      const theta = (sign * j * Math.PI) / 20;
-      b(
-        j % 2 ? "#f3ce94" : "#eaaa6e",
-        4.15 * Math.sin(theta),
-        2.47 + 4.15 * Math.cos(theta),
-        gateZ,
-        0.59,
-        0.89,
-        0.87,
-        cube,
-        -theta,
-      );
-    }
+    if (!compact)
+      for (let j = 0; j < 10; j++) {
+        const theta = (sign * j * Math.PI) / 20;
+        b(
+          j % 2 ? "#f3ce94" : "#eaaa6e",
+          4.15 * Math.sin(theta),
+          2.47 + 4.15 * Math.cos(theta),
+          gateZ,
+          0.59,
+          0.89,
+          0.87,
+          cube,
+          -theta,
+        );
+      }
   }
   b("#bc6c37", 0, 6.62, gateZ, 0.81, 1.34, 1.03);
   b(jade, 0, 6.62, gateZ + 0.55, 0.52, 0.52, 0.05, cube, 0.785);
@@ -299,7 +370,53 @@ export function obstacle(k: Kind) {
   }
   return finish();
 }
-export function coin() {
+export function coin(compact = false) {
+  if (compact) {
+    const { add, finish } = batch(
+      new T.MeshBasicMaterial({ vertexColors: true }),
+    );
+    const rim = new T.CylinderGeometry(1, 1, 1, 8, 1, true);
+    add("#ec8b15", 0, 0, 0, 0.29, 0.11, 0.29, rim, 0, 0, Math.PI / 2);
+    for (const side of [-1, 1]) {
+      add(
+        "#ffda34",
+        0,
+        0,
+        side * 0.055,
+        0.29,
+        0.29,
+        1,
+        new T.CircleGeometry(1, 8),
+        0,
+        side < 0 ? Math.PI : 0,
+      );
+      add(
+        "#bd6316",
+        0,
+        0,
+        side * 0.061,
+        0.27,
+        0.27,
+        1,
+        new T.PlaneGeometry(),
+        Math.PI / 4,
+        side < 0 ? Math.PI : 0,
+      );
+      add(
+        "#fff8a1",
+        0,
+        0,
+        side * 0.067,
+        0.15,
+        0.15,
+        1,
+        new T.PlaneGeometry(),
+        Math.PI / 4,
+        side < 0 ? Math.PI : 0,
+      );
+    }
+    return finish();
+  }
   const { add: b, finish } = batch();
   b("#f3970b", 0, 0, 0, 0.292, 0.105, 0.292, tube, 0, 0, 1.57);
   for (const s of [-1, 1]) {

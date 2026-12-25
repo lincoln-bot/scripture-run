@@ -5,7 +5,7 @@ const asset = (name) =>
   readFile(
     new URL(
       "../public/" +
-        (/^(David|Samson|Daniel|Jonah|Goliath)\./.test(name)
+        (/^(compact\/)?(David|Samson|Daniel|Jonah|Goliath)\./.test(name)
           ? "models/"
           : "art/") +
         name,
@@ -21,11 +21,15 @@ for (const name of [
   "Lions",
   "Chariot",
   "Wave",
+  ...["David", "Goliath", "Samson", "Daniel", "Jonah"].map(
+    (name) => "compact/" + name,
+  ),
 ])
   test(
     name + " contains skinned meshes and self-contained skeletal clips",
     async () => {
       const bytes = await asset(name + ".glb");
+      if (name.startsWith("compact/")) assert.ok(bytes.length < 275000);
       assert.equal(bytes.toString("ascii", 0, 4), "glTF");
       assert.equal(bytes.readUInt32LE(8), bytes.length);
       const doc = JSON.parse(
@@ -62,6 +66,7 @@ test("stone and paving each ship with three compressed maps", async () => {
   for (const name of ["sandstone_blocks_05", "cobblestone_floor_01"]) {
     for (const suffix of ["diff", "nor_gl", "rough"]) {
       const bytes = await asset(name + "_" + suffix + ".webp");
+      if (name.startsWith("compact/")) assert.ok(bytes.length < 275000);
       assert.equal(bytes.toString("ascii", 8, 12), "WEBP");
     }
   }

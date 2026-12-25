@@ -4,6 +4,7 @@ import * as T from "three";
 // course meshes, skinning, camera, input and simulation with the GPU renderer.
 export function softwareRenderer(canvas: HTMLCanvasElement) {
   const ctx = canvas.getContext("2d")!;
+  let longestSide = 450;
   let w = 0,
     h = 0,
     frame: ImageData,
@@ -12,8 +13,26 @@ export function softwareRenderer(canvas: HTMLCanvasElement) {
   const view = new T.Matrix4(),
     matrix = new T.Matrix4(),
     instance = new T.Matrix4();
-  const p = new T.Vector3(),
-    color = new T.Color();
+  const color = new T.Color();
+  const paint = new WeakMap<T.BufferGeometry, Uint32Array>();
+  const bone = new T.Matrix4();
+  const frustum = new T.Frustum();
+  let joints = new Float32Array(0);
+  let doubleSided = false;
+  // Bake a single local-space matrix for each joint, rather than forming
+  // the same matrix again for every vertex influenced by that joint.
+  function skin(mesh: T.SkinnedMesh) {
+    const { bones, boneInverses } = mesh.skeleton;
+    if (joints.length < bones.length * 16)
+      joints = new Float32Array(bones.length * 16);
+    for (let j = 0; j < bones.length; j++) {
+      bone
+        .multiplyMatrices(mesh.bindMatrixInverse, bones[j].matrixWorld)
+        .multiply(boneInverses[j])
+        .multiply(mesh.bindMatrix)
+        .toArray(joints, j * 16);
+    }
+  }
   let vertices = new Float32Array(4096);
   function triangle(a: number, b: number, c: number, rgb: number) {
     const ax = vertices[a],
@@ -25,21 +44,43 @@ export function softwareRenderer(canvas: HTMLCanvasElement) {
     const cx = vertices[c],
       cy = vertices[c + 1],
       cz = vertices[c + 2];
+    const area = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
+    if (doubleSided ? Math.abs(area) < 0.005 : area >= -0.005) return;
     const x0 = Math.max(0, Math.ceil(Math.min(ax, bx, cx))),
       x1 = Math.min(w - 1, Math.max(ax, bx, cx));
     const y0 = Math.max(0, Math.ceil(Math.min(ay, by, cy))),
       y1 = Math.min(h - 1, Math.max(ay, by, cy));
     if (x0 > x1 || y0 > y1) return;
-    const area = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
-    if (Math.abs(area) < 0.005) return;
+
     const du = (by - cy) / area,
       dv = (cy - ay) / area;
+    const dz = du * (az - cz) + dv * (bz - cz);
+    // Clip wide triangles to the covered span of each scanline. A road
+    // crossing the camera plane can otherwise scan the full screen repeatedly.
+    const wide = x1 - x0 > 8;
     for (let y = y0; y <= y1; y++) {
-      let u = du * (x0 - cx) + ((cx - bx) * (y - cy)) / area,
-        v = dv * (x0 - cx) + ((ax - cx) * (y - cy)) / area;
-      for (let x = x0, i = y * w + x; x <= x1; x++, i++, u += du, v += dv) {
+      let start = x0,
+        end = x1;
+      if (wide) {
+        const ab = ay === by ? ax : ax + (bx - ax) * ((y - ay) / (by - ay));
+        const bc = by === cy ? bx : bx + (cx - bx) * ((y - by) / (cy - by));
+        const ca = cy === ay ? cx : cx + (ax - cx) * ((y - cy) / (ay - cy));
+        const first = y >= ay === y >= by ? ca : ab;
+        const second = y >= by === y >= cy ? ca : bc;
+        if (y !== ay && y !== by && y !== cy) {
+          start = Math.max(start, Math.ceil(Math.min(first, second) - 0.00001));
+          end = Math.min(end, Math.max(first, second) + 0.00001);
+        }
+      }
+      let u = du * (start - cx) + ((cx - bx) * (y - cy)) / area,
+        v = dv * (start - cx) + ((ax - cx) * (y - cy)) / area;
+      let z = cz + u * (az - cz) + v * (bz - cz);
+      for (
+        let x = start, i = y * w + x;
+        x <= end;
+        x++, i++, u += du, v += dv, z += dz
+      ) {
         if (u < -0.00001 || v < -0.00001 || u + v > 1.00001) continue;
-        const z = cz + u * (az - cz) + v * (bz - cz);
         if (z > depth[i]) {
           pixels[i] = rgb;
           depth[i] = z;
@@ -58,11 +99,67 @@ export function softwareRenderer(canvas: HTMLCanvasElement) {
     if (vertices.length < pos.count * 3)
       vertices = new Float32Array(pos.count * 3);
     const e = matrix.elements;
+    doubleSided = mat.side === T.DoubleSide;
+    const idx = g.index?.array,
+      length = idx?.length ?? pos.count;
+    let rgb = paint.get(g);
+    if (!rgb) {
+      // The fallback uses flat vertex colours and local normals. Both are
+      // immutable, even on animated meshes, so pack each face only once.
+      rgb = new Uint32Array(length / 3);
+      for (let i = 0; i < length; i += 3) {
+        const a = idx ? idx[i] : i;
+        const light = 0.73 + 0.21 * normals.getY(a) + 0.12 * normals.getX(a);
+        color
+          .fromBufferAttribute(colors, a)
+          .multiplyScalar(light * (mat.map ? 0.67 : 1))
+          .convertLinearToSRGB();
+        rgb[i / 3] =
+          0xff000000 |
+          ((color.b * 255) << 16) |
+          ((color.g * 255) << 8) |
+          (color.r * 255);
+      }
+      paint.set(g, rgb);
+    }
+    const points = pos.array;
+    const weights = g.attributes.skinWeight?.array,
+      indices = g.attributes.skinIndex?.array;
+    if (mesh instanceof T.SkinnedMesh) skin(mesh);
     let visible = false;
     for (let i = 0, k = 0; i < pos.count; i++, k += 3) {
-      if (mesh instanceof T.SkinnedMesh) mesh.getVertexPosition(i, p);
-      else p.fromBufferAttribute(pos, i);
-      const { x, y, z } = p;
+      let x = points[k],
+        y = points[k + 1],
+        z = points[k + 2];
+      if (weights && indices) {
+        const u = x,
+          v = y,
+          t = z;
+        x = y = z = 0;
+        for (let j = i * 4; j < i * 4 + 4; j++) {
+          const weight = weights[j];
+          if (!weight) continue;
+          const off = indices[j] * 16;
+          x +=
+            weight *
+            (joints[off] * u +
+              joints[off + 4] * v +
+              joints[off + 8] * t +
+              joints[off + 12]);
+          y +=
+            weight *
+            (joints[off + 1] * u +
+              joints[off + 5] * v +
+              joints[off + 9] * t +
+              joints[off + 13]);
+          z +=
+            weight *
+            (joints[off + 2] * u +
+              joints[off + 6] * v +
+              joints[off + 10] * t +
+              joints[off + 14]);
+        }
+      }
       const den = e[3] * x + e[7] * y + e[11] * z + e[15];
       const inv = 1 / Math.max(0.08, den);
       vertices[k] =
@@ -73,27 +170,12 @@ export function softwareRenderer(canvas: HTMLCanvasElement) {
       if (den > 0 && den < 54) visible = true;
     }
     if (!visible) return;
-    const idx = g.index?.array;
-    for (let i = 0; i < (idx?.length ?? pos.count); i += 3) {
-      const a = idx ? idx[i] : i,
-        b = idx ? idx[i + 1] : i + 1,
-        c = idx ? idx[i + 2] : i + 2;
-      if (!vertices[a * 3 + 2] && !vertices[b * 3 + 2] && !vertices[c * 3 + 2])
-        continue;
-      const light = 0.73 + 0.21 * normals.getY(a) + 0.12 * normals.getX(a);
-      color
-        .fromBufferAttribute(colors, a)
-        .multiplyScalar(light * (mat.map ? 0.67 : 1))
-        .convertLinearToSRGB();
-      triangle(
-        a * 3,
-        b * 3,
-        c * 3,
-        0xff000000 |
-          ((color.b * 255) << 16) |
-          ((color.g * 255) << 8) |
-          (color.r * 255),
-      );
+    for (let i = 0; i < length; i += 3) {
+      const a = idx ? idx[i] * 3 : i * 3,
+        b = idx ? idx[i + 1] * 3 : a + 3,
+        c = idx ? idx[i + 2] * 3 : a + 6;
+      if (!vertices[a + 2] && !vertices[b + 2] && !vertices[c + 2]) continue;
+      triangle(a, b, c, rgb[i / 3]);
     }
   }
   return {
@@ -101,8 +183,16 @@ export function softwareRenderer(canvas: HTMLCanvasElement) {
     software: true,
     extensions: { has: () => false },
     setPixelRatio() {},
+    // Lower only the 3D buffer, keeping touch coordinates and HUD at CSS size.
+    // Use separate thresholds to avoid cycling between sizes on borderline devices.
+    adaptFrameTime(seconds: number, width: number, height: number) {
+      const next = seconds > 0.033 ? 340 : seconds < 0.019 ? 450 : longestSide;
+      if (next === longestSide) return;
+      longestSide = next;
+      this.setSize(width, height);
+    },
     setSize(width: number, height: number) {
-      const scale = Math.min(1, 450 / Math.max(1, width, height));
+      const scale = Math.min(1, longestSide / Math.max(1, width, height));
       w = canvas.width = Math.max(1, Math.round(width * scale));
       h = canvas.height = Math.max(1, Math.round(height * scale));
       canvas.style.width = width + "px";
@@ -121,6 +211,7 @@ export function softwareRenderer(canvas: HTMLCanvasElement) {
       scene.updateMatrixWorld();
       camera.updateMatrixWorld();
       view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      frustum.setFromProjectionMatrix(view);
       scene.traverseVisible((obj) => {
         if (!(obj instanceof T.Mesh)) return;
         if (obj instanceof T.InstancedMesh) {
@@ -130,6 +221,7 @@ export function softwareRenderer(canvas: HTMLCanvasElement) {
             draw(obj);
           }
         } else {
+          if (obj.frustumCulled && !frustum.intersectsObject(obj)) return;
           matrix.multiplyMatrices(view, obj.matrixWorld);
           draw(obj);
         }
