@@ -76,7 +76,11 @@ try {
   assert.equal(await p.evaluate(() => window.prompts), 1);
   await p.locator(".install").waitFor({ state: "hidden" });
   await ctx.setOffline(true);
-  for (const path of ["/", "/android.html?starter=1&perf=1"]) {
+  for (const path of [
+    "/",
+    "/android.html?starter=1&perf=1",
+    "/play/again?safe=1",
+  ]) {
     const tab = await ctx.newPage();
     const r = await tab.goto(base + path);
     assert.ok(r.fromServiceWorker(), path);

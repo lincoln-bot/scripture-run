@@ -5,6 +5,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { VitePWA } from "vite-plugin-pwa";
 export default defineConfig({
+  base: "/",
   // The Android recovery page embeds the complete single-entry bundle.
   build: { target: "es2020", chunkSizeWarningLimit: 1400 },
   plugins: [

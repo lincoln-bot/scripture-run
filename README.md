@@ -81,3 +81,12 @@ Open the HTTPS site online once and let the game finish caching before disconnec
 `npm run icons` renders the square SVG in `public/icons/emblem.svg` to the root-level install icons. `npm run build` regenerates them and builds the Android page before Workbox collects assets. The production worker caches both pages, all characters, textures, music, fonts and quiz code. Updates activate automatically without forcing a page reload during play.
 
 Serve the production build on localhost with `npm run preview -- --port 3554` and run `node check-pwa.mjs` to check installability, cached launches, audio byte ranges and installation UI. Set `URL` to test an HTTPS deployment.
+
+## Vercel deployment
+
+1. From the repository root, run `git push origin main`.
+2. In [Vercel](https://vercel.com/new), import `lincoln-bot/covenant-run`. Choose the Vite preset and the repository root (`.`). Use Node.js 24.x, `npm ci`, `npm run build` and output directory `dist`. No environment variables are required.
+3. Deploy and open the assigned HTTPS address. For a custom domain, add it in **Settings → Domains** and apply the DNS records Vercel provides.
+4. Start a run, refresh a nested path and test offline after the service worker has finished caching the game.
+
+Assets and the PWA are served at the origin root. Browser saves and installed apps are tied to their original domain. Install again from your final domain to use that address.
