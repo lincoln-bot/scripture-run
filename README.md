@@ -1,4 +1,4 @@
-# Covenant Run
+# Scripture Run
 
 Use Node 24. Run `npm ci` and `npm run dev` for development. Press **K** during a run without protection to force a crash in development only. Run `npm test` and `npm run build` for a production bundle. Serve dist over HTTP from the site root.
 
@@ -76,7 +76,7 @@ For on-device measurement, add `?perf=1` to the URL. The running HUD shows frame
 
 Made by Lincoln Runatsa · [@lincolnrunatsa](https://www.instagram.com/lincolnrunatsa/)
 
-Open the HTTPS site online once and let the game finish caching before disconnecting. Use **Install App** on the start screen when Chrome or Edge offers installation. In iOS Safari, tap **Share** and **Add to Home Screen**. The installed title is Covenant Run and compact launchers may show Scripture Run.
+Open the HTTPS site online once and let the game finish caching before disconnecting. Use **Install App** on the start screen when Chrome or Edge offers installation. In iOS Safari, tap **Share** and **Add to Home Screen**. The installed app and its launcher icon use the name Scripture Run.
 
 `npm run icons` renders the square SVG in `public/icons/emblem.svg` to the root-level install icons. `npm run build` regenerates them and builds the Android page before Workbox collects assets. The production worker caches both pages, all characters, textures, music, fonts and quiz code. Updates activate automatically without forcing a page reload during play.
 

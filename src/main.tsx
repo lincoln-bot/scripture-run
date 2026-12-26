@@ -33,7 +33,7 @@ function showNumber(id: string, value: number) {
   const next = String(value);
   if (el.textContent !== next) el.textContent = next;
 }
-const standalone = !!window.covenantModels;
+const standalone = !!window.scriptureModels;
 const safe =
   standalone || new URLSearchParams(location.search).get("safe") === "1";
 function createRenderer(options: T.WebGLRendererParameters) {
@@ -895,7 +895,7 @@ function App() {
             <h1>
               {ready ? (
                 <>
-                  Covenant <span>Run</span>
+                  Scripture <span>Run</span>
                 </>
               ) : (
                 "Paused"

@@ -14,12 +14,12 @@ const models = Object.fromEntries(
   ]),
 );
 const boot = `
-window.covenantModels={};
+window.scriptureModels={};
 for (const [name,encoded] of Object.entries(${JSON.stringify(models)})){
  const data=atob(encoded);
  const bytes=new Uint8Array(data.length);
  for(let i=0;i<bytes.length;i++)bytes[i]=data.charCodeAt(i);
- window.covenantModels[name]=URL.createObjectURL(new Blob([bytes],{type:"model/gltf-binary"}));
+ window.scriptureModels[name]=URL.createObjectURL(new Blob([bytes],{type:"model/gltf-binary"}));
 }`;
 writeFileSync(
   "dist/android.html",

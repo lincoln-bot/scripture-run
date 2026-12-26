@@ -50,7 +50,7 @@ export default defineConfig({
         id: "/",
         scope: "/",
         start_url: "/",
-        name: "Covenant Run",
+        name: "Scripture Run",
         short_name: "Scripture Run",
         description:
           "A Christian 3D endless runner with Bible trivia second chances.",

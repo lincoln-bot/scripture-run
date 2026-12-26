@@ -1,4 +1,4 @@
-# Covenant Run question review
+# Scripture Run question review
 
 References point to the key verse. Some questions paraphrase the surrounding narrative. No unresolved translation or tradition issues identified.
 

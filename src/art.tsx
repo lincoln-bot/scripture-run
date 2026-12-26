@@ -9,7 +9,7 @@ import type { Session } from "./session";
 
 declare global {
   interface Window {
-    covenantModels?: Record<string, string>;
+    scriptureModels?: Record<string, string>;
   }
 }
 const assets = {
@@ -67,8 +67,8 @@ export function usePair(runner: Runner) {
       ? "/models/compact/"
       : "/models/";
   const [hero, chaser] = useGLTF([
-    window.covenantModels?.[runner.name] ?? folder + runner.name + ".glb",
-    window.covenantModels?.[runner.asset] ??
+    window.scriptureModels?.[runner.name] ?? folder + runner.name + ".glb",
+    window.scriptureModels?.[runner.asset] ??
       (runner.asset === "Goliath" ? folder : "/art/") + runner.asset + ".glb",
   ]);
   return useMemo(

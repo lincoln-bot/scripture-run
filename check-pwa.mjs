@@ -36,6 +36,11 @@ try {
   assert.deepEqual(issues, []);
   const manifest = await c.send("Page.getAppManifest");
   assert.deepEqual(manifest.errors, []);
+  const app = JSON.parse(manifest.data);
+  assert.equal(app.name, "Scripture Run");
+  assert.equal(app.short_name, app.name);
+  assert.equal(await p.title(), app.name);
+  assert.equal(await p.locator("h1").textContent(), app.name);
   const cache = await p.evaluate(async () => {
     const lists = await Promise.all(
       (await caches.keys()).map(async (key) =>

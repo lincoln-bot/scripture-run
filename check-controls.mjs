@@ -32,7 +32,7 @@ try {
   await p.waitForTimeout(1500);
   await p.screenshot({ path: "playtest-wide.png" });
   await p.keyboard.press("Escape");
-  await p.getByRole("heading", { name: "Covenant Run" }).waitFor();
+  await p.getByRole("heading", { name: "Scripture Run" }).waitFor();
   await p.keyboard.press("Space");
   await p.waitForSelector("main[data-phase=running]");
   await p.waitForFunction(
