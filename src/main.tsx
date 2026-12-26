@@ -16,6 +16,7 @@ import { coin, obstacle } from "./models";
 import "@fontsource/cinzel/latin-900.css";
 import "@fontsource/barlow-condensed/latin-700.css";
 import "./style.css";
+import "./portrait.css";
 import { InstallButton } from "./components/InstallButton";
 import { bindSwipes } from "./swipe";
 import { passProgress } from "./pass";
@@ -351,13 +352,30 @@ function Course({
         : T.MathUtils.clamp(following, run.x - offset, run.x + offset)) +
       shake * Math.sin(crashAge * 84);
     camera.rotation.set(
-      racing ? -c.pitch - crane * 0.104 : -0.145,
+      racing
+        ? -c.pitch - crane * 0.104
+        : -0.145 -
+            portrait * T.MathUtils.clamp((750 - size.height) / 3200, 0, 0.08),
       0,
       roll.current + shake * 0.14,
     );
     scene.visible = !preview;
+    const portraitGallery = preview && size.height >= size.width;
+    const galleryScale = portraitGallery
+      ? T.MathUtils.clamp(size.height / 580, 1.02, 1.38)
+      : size.height < 550
+        ? 1.38
+        : 1.55;
     if (preview) {
-      camera.position.set(0, size.height < 550 ? 2.48 : 2.74, 7.25);
+      camera.position.set(
+        0,
+        portraitGallery
+          ? T.MathUtils.clamp(1.7 * galleryScale, 1.8, 2.14)
+          : size.height < 550
+            ? 2.48
+            : 2.74,
+        7.25,
+      );
       camera.fov = 52;
       camera.rotation.x = -0.124;
       previewAngle.current += dt * 0.92;
@@ -431,7 +449,7 @@ function Course({
     hero.body.rotation.y = preview
       ? Math.PI + Math.sin(previewAngle.current) * 0.65
       : 0;
-    hero.body.scale.setScalar(preview ? (size.height < 550 ? 1.38 : 1.55) : 1);
+    hero.body.scale.setScalar(preview ? galleryScale : 1);
 
     if (reset) {
       landing.current = 0;
@@ -774,11 +792,13 @@ function App() {
               <strong id="score">{game.score}</strong>
             </div>
             <div className="smallStats">
-              <div aria-label="Coins">
+              <div aria-label="Gold shekels">
+                <span className="stat-title">Shekels</span>
                 <i />
                 <span id="coins">{run.coins}</span>
               </div>
               <div aria-label="Distance">
+                <span className="stat-title">Distance</span>
                 <svg
                   viewBox="0 0 20 20"
                   width="17"
@@ -872,7 +892,15 @@ function App() {
             <div className="ornament">
               <span>✦</span>
             </div>
-            <h1>{ready ? "Covenant Run" : "Paused"}</h1>
+            <h1>
+              {ready ? (
+                <>
+                  Covenant <span>Run</span>
+                </>
+              ) : (
+                "Paused"
+              )}
+            </h1>
             {ready ? (
               <div className="menu-actions">
                 <button
@@ -907,7 +935,7 @@ function App() {
                 <svg width="20" height="22" viewBox="0 0 20 22">
                   <path d="M2 1L19 11L2 21Z" fill="currentColor" />
                 </svg>
-                {ready ? "Start run" : "Resume"}
+                {ready ? "Play" : "Resume"}
               </span>
             </button>
             <div className="keys flex justify-center items-center gap-6">
@@ -940,7 +968,7 @@ function App() {
         </section>
       ) : phase === "quiz" && q ? (
         <div className="veil">
-          <article className="card" aria-live="polite">
+          <article className="card quiz-card" aria-live="polite">
             <div className="label">
               {selected === null ? (
                 <>
@@ -1007,7 +1035,7 @@ function App() {
         <div className="call">Caught!</div>
       ) : phase === "gameOver" ? (
         <div className="veil">
-          <article className="card text-center">
+          <article className="card result-card text-center">
             <div className="label">
               {game.runner.name} · {game.revives} / 2 revives
             </div>

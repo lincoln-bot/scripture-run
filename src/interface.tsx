@@ -68,6 +68,20 @@ export function Gallery({
         <Icon name="next" />
       </button>
       <footer className="absolute w-full">
+        <div className="runner-cards">
+          {runners.map((r, i) => (
+            <button
+              key={r.name}
+              aria-label={"Preview " + r.name}
+              aria-pressed={runner === r}
+              onClick={() => move(i - runners.indexOf(runner))}
+            >
+              <img src={"/portraits/" + r.name + ".webp"} alt="" />
+              {!game.unlocked.has(r.name) && <Icon name="lock" />}
+              <span>{r.name}</span>
+            </button>
+          ))}
+        </div>
         <div className="diamonds">
           {runners.map((r) => (
             <span key={r.name} className={runner === r ? "lit" : ""} />

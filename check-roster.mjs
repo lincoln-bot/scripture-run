@@ -80,7 +80,7 @@ try {
     );
     console.log(stats);
     assert.equal(stats.runner, name);
-    await tap("Start run");
+    await tap("Play");
     await p.waitForFunction(
       () => +document.querySelector("#distance").textContent >= 2,
     );

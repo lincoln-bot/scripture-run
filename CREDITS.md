@@ -37,3 +37,5 @@ Both font licenses are included in public.
 Made by Lincoln Runatsa · [@lincolnrunatsa](https://www.instagram.com/lincolnrunatsa/)
 
 The original sunset, runner and shekel emblem is in [public/icons/emblem.svg](public/icons/emblem.svg). [tools/icons.mjs](tools/icons.mjs) generates the favicon and PNGs using Sharp.
+
+The four menu portraits in `public/portraits/` are renders of the existing runner models. Regenerate with `node tools/portraits.mjs` while the Vite dev server runs on port 3553.

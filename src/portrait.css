@@ -1,0 +1,314 @@
+main[data-phase] {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  height: 100dvh;
+}
+.runner-cards,
+.stat-title {
+  display: none;
+}
+@media (orientation: portrait) {
+  header {
+    top: calc(var(--safe-top) + 10px);
+  }
+  header.raceHud {
+    gap: 10px !important;
+    align-items: center;
+  }
+  .raceHud button {
+    width: 48px;
+    height: 48px;
+  }
+  .raceHud .ledger {
+    flex: 1;
+    min-width: 0;
+    max-width: 390px;
+    display: grid;
+    grid-template-columns: 1.1fr 1fr 1fr;
+    gap: 0;
+    padding: 7px 2px;
+    border-radius: 16px;
+    text-shadow:
+      0 2px 3px #150916,
+      0 1px 1px #150916;
+  }
+  .ledger .smallStats {
+    display: contents;
+  }
+  .ledger .smallStats:before,
+  .ledger .smallStats svg {
+    display: none;
+  }
+  .ledger .points,
+  .ledger .smallStats div {
+    display: flex;
+    flex-wrap: wrap;
+    min-width: 0;
+    justify-content: center;
+    align-items: center;
+    align-content: center;
+    gap: 3px 2px;
+    font-size: clamp(16px, 5.2vw, 24px);
+    font-weight: 700;
+  }
+  .ledger .smallStats div {
+    border-left: 1px solid #ffda8752;
+  }
+  .ledger .caption,
+  .ledger .stat-title {
+    display: block;
+    width: 100%;
+    color: #ffda94;
+    text-align: center;
+    text-transform: uppercase;
+    letter-spacing: 0.075em;
+    font-size: clamp(10px, 3vw, 14px);
+  }
+  .ledger #score {
+    font-size: clamp(21px, 6.5vw, 30px);
+    text-shadow: inherit;
+    transform-origin: center;
+  }
+  .ledger .smallStats i {
+    width: 14px;
+    height: 14px;
+  }
+  .ledger .smallStats div:first-child {
+    order: 1;
+  }
+  .title,
+  .gallery .title {
+    top: max(calc(var(--safe-top) + 68px), 11dvh);
+  }
+  .title .ornament,
+  .gallery .diamonds,
+  footer .keys {
+    display: none;
+  }
+  .title h1,
+  .gallery .title h1 {
+    font-size: min(12vw, 7.2dvh, 72px);
+  }
+  .title h1 span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45em;
+    font-size: 0.78em;
+    letter-spacing: 0.15em;
+    padding-left: 0.15em;
+    color: #ffda78;
+  }
+  .title h1 span:before,
+  .title h1 span:after {
+    content: "";
+    width: min(18vw, 100px);
+    height: 3px;
+    background: linear-gradient(90deg, transparent, #ffe296);
+    filter: drop-shadow(0 2px 1px #793337);
+  }
+  .title h1 span:after {
+    transform: rotate(180deg);
+  }
+  .menu-actions .choose {
+    margin-top: 1.8dvh;
+    min-height: 50px;
+    font-size: clamp(16px, 4.9vw, 21px);
+  }
+  footer,
+  .signed-menu,
+  .gallery footer {
+    bottom: calc(var(--safe-bottom) + 1dvh);
+  }
+  footer .start,
+  .card .start {
+    width: min(84vw, 360px);
+    height: clamp(56px, 8dvh, 76px);
+  }
+  footer .swipe {
+    display: block;
+    font-size: clamp(13px, 3.9vw, 18px);
+    margin-top: 1.6dvh;
+  }
+  .signature {
+    font-size: clamp(13px, 3.9vw, 17px);
+  }
+  .studio {
+    background-size:
+      100% 87%,
+      auto,
+      480px;
+    background-repeat: no-repeat, no-repeat, repeat;
+  }
+  .gallery .prev,
+  .gallery .next {
+    top: 45%;
+  }
+  .runner-cards {
+    width: min(92%, 440px);
+    margin: 0 auto 1.5dvh;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: clamp(5px, 2vw, 12px);
+  }
+  .runner-cards button {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid #b88a64;
+    border-radius: 14px;
+    background: radial-gradient(ellipse at 50% 74%, #ab643d, #422439 80%);
+    color: #ffebc6;
+    font-size: clamp(15px, 4.5vw, 20px);
+    line-height: 1.35;
+  }
+  .runner-cards button[aria-pressed="true"] {
+    border-color: #ffdc70;
+    box-shadow:
+      0 0 0 2px #ffd879,
+      0 0 16px #ffb03066;
+    background: radial-gradient(#ffe697, #b96423);
+  }
+  .runner-cards img {
+    width: 100%;
+    height: clamp(38px, 7.6dvh, 84px);
+    object-fit: contain;
+    object-position: bottom;
+  }
+  .runner-cards svg {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    width: 20px;
+    height: 20px;
+    padding: 3px;
+    background: #2c1529db;
+    border-radius: 7px;
+  }
+  .runner-cards span {
+    display: block;
+    background: #2b1727;
+    padding: 2px 0;
+  }
+  .runner-cards [aria-pressed="true"] span {
+    background: #ffdc80;
+    color: #321928;
+  }
+  .gallery .needed {
+    font-size: clamp(15px, 4.4vw, 19px);
+    margin-top: 0.8dvh;
+  }
+  .veil {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    padding: calc(var(--safe-top) + 12px) 4vw calc(var(--safe-bottom) + 12px);
+  }
+  .veil .card {
+    margin: auto;
+    flex: none;
+    width: min(100%, 440px);
+    padding: clamp(14px, 5vw, 26px);
+  }
+  .quiz-card h2 {
+    font-size: clamp(21px, 6.3vw, 30px);
+    line-height: 1.18;
+    margin: 2.4dvh 0;
+  }
+  .quiz-card .option {
+    width: 100%;
+    display: flex;
+    margin: clamp(7px, 1.3dvh, 14px) 0 0;
+    min-height: clamp(54px, 8dvh, 76px);
+    font-size: clamp(18px, 5.4vw, 24px);
+    padding: 9px 12px;
+    border-radius: 14px;
+  }
+  .quiz-card .option.right {
+    background: #11644f;
+    border-color: #7fffc5;
+  }
+  .quiz-card .option.wrong {
+    background: #92263b;
+    border-color: #ff9688;
+  }
+  .result-card .totals {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    margin: 2.5dvh 0;
+  }
+  .result-card .totals div {
+    flex-direction: column;
+    gap: 4px;
+    margin: 0;
+    font-size: 17px;
+    padding: 12px 4px;
+  }
+  .result-card .totals strong {
+    font-size: clamp(23px, 7vw, 30px);
+  }
+  .result-card .start,
+  .result-card .menu {
+    display: block;
+    width: 100%;
+  }
+  .result-card .menu {
+    border-radius: 13px;
+    border: 1px solid #bd8757;
+    margin: 12px 0 0;
+    min-height: 52px;
+  }
+}
+@media (orientation: portrait) and (max-height: 700px) {
+  .studio {
+    background-size:
+      100% 82%,
+      auto,
+      480px;
+  }
+  .gallery .start {
+    height: 50px;
+  }
+  .gallery .prev,
+  .gallery .next {
+    top: 41%;
+  }
+  .runner-cards img {
+    height: 6.5dvh;
+  }
+  .runner-cards {
+    margin-bottom: 9px;
+  }
+  .gallery .needed {
+    font-size: 14px;
+  }
+  footer .swipe {
+    margin-top: 6px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .option.right {
+    animation: correct-flash 0.52s ease-out;
+  }
+  .option.wrong {
+    animation: wrong-shake 0.36s ease-out;
+  }
+}
+@keyframes correct-flash {
+  30% {
+    background: #168454;
+    box-shadow:
+      0 0 18px #70ffac73,
+      inset 0 0 0 2px #a6ffbc;
+  }
+}
+@keyframes wrong-shake {
+  20%,
+  60% {
+    transform: translateX(-5px);
+  }
+  40%,
+  80% {
+    transform: translateX(5px);
+  }
+}
