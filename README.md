@@ -52,6 +52,8 @@ Edit [src/config.ts](src/config.ts) and rebuild. Times use seconds, distances us
 
 Android defaults to low quality and streams music. When WebGL2 is unavailable, the compatibility renderer draws the same skinned geometry at a reduced resolution with simpler lighting and no textures. Add `?safe=1` to force it. Browser saves use the same storage keys in either mode.
 
+The production build also creates `/android.html`. This page includes the compiled game, styles and compact David and Goliath models in its HTML. Music, other runners and their pursuers still load separately. Add `?starter=1` to start with David for recovery. A regular Android launch that stalls for 14 seconds switches to this page. With the build served on port 3554, `BUNDLED=1 node check-android.mjs` tests it with WebGL, storage and secondary HTTP requests blocked.
+
 ## Browser checks
 
 Start `npm run preview -- --port 3000`. Each script uses an isolated Chromium session. Set URL for another local server or CHROMIUM_PATH for a Chromium installation outside /usr/bin/chromium.

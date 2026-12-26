@@ -1,12 +1,8 @@
 import { config as c } from "./config.ts";
 
-// Stay solid throughout the interaction, then dissolve at the runner's feet.
-// Use distance so a pause freezes the fade and recycling needs no timer.
-export function visibilityAfterPass(
-  gap: number,
-  speed: number,
-  edge = c.hitDepth,
-) {
-  const t = Math.min(1, Math.max(0, (gap - edge) / (speed * c.passFade)));
-  return 1 - t * t * (3 - 2 * t);
+// Only move scenery after the collision or pickup interval. The distance
+// clock freezes while paused and resets automatically on recycled rows.
+export function passProgress(gap: number, speed: number, edge = c.hitDepth) {
+  const t = Math.min(1, Math.max(0, (gap - edge) / (speed * c.retractSeconds)));
+  return 1 - (1 - t) ** 3;
 }

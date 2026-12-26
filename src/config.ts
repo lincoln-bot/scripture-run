@@ -19,7 +19,7 @@ export const config = {
   spacingVariation: 2.5,
   hitWidth: 0.78,
   hitDepth: 0.48,
-  passFade: 0.11,
+  retractSeconds: 0.14,
   clearance: 0.78,
   pickup: 0.8,
   coinSpacing: 1.82,

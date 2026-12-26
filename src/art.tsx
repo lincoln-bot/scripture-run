@@ -7,6 +7,11 @@ import { config } from "./config";
 import type { Runner } from "./roster";
 import type { Session } from "./session";
 
+declare global {
+  interface Window {
+    covenantModels?: Record<string, string>;
+  }
+}
 const assets = {
   walls: "sandstone_blocks_05",
   road: "cobblestone_floor_01",
@@ -17,17 +22,17 @@ export function useArt() {
   const compact = software || /Android/i.test(navigator.userAgent);
 
   const maps = useTexture(
-    [assets.walls, assets.road].flatMap((k) =>
-      (compact ? ["diff"] : ["diff", "nor_gl", "rough"]).map((type) =>
-        software
-          ? "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs="
-          : "/art/" + k + "_" + type + ".webp",
-      ),
-    ),
+    software
+      ? []
+      : [assets.walls, assets.road].flatMap((k) =>
+          (compact ? ["diff"] : ["diff", "nor_gl", "rough"]).map(
+            (type) => "/art/" + k + "_" + type + ".webp",
+          ),
+        ),
   );
   return useMemo(() => {
     function stone(i: number) {
-      const [map, normalMap, roughnessMap] = maps.slice(
+      const [map = new T.Texture(), normalMap, roughnessMap] = maps.slice(
         i,
         i + (compact ? 1 : 3),
       );
@@ -61,8 +66,9 @@ export function usePair(runner: Runner) {
     ? "/models/compact/"
     : "/models/";
   const [hero, chaser] = useGLTF([
-    folder + runner.name + ".glb",
-    (runner.asset === "Goliath" ? folder : "/art/") + runner.asset + ".glb",
+    window.covenantModels?.[runner.name] ?? folder + runner.name + ".glb",
+    window.covenantModels?.[runner.asset] ??
+      (runner.asset === "Goliath" ? folder : "/art/") + runner.asset + ".glb",
   ]);
   return useMemo(
     () => ({

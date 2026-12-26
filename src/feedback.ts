@@ -91,8 +91,8 @@ export function feedback() {
     if (picked && !reduceMotion.matches) {
       for (const id of ["coins", "score"]) {
         const el = document.getElementById(id);
-        el?.getAnimations().forEach((a) => a.cancel());
-        el?.animate(
+        el?.getAnimations?.().forEach((a) => a.cancel());
+        el?.animate?.(
           [
             { transform: "scale(1)" },
             {

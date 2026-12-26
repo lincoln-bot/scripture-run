@@ -16,22 +16,28 @@ import { coin, obstacle } from "./models";
 import "@fontsource/cinzel/latin-900.css";
 import "@fontsource/barlow-condensed/latin-700.css";
 import "./style.css";
-import { visibilityAfterPass } from "./pass";
+import { passProgress } from "./pass";
 import { pursuit } from "./pursuit";
 import { Session } from "./session";
 import { shadeStreet } from "./mobile";
 import { softwareRenderer } from "./compat";
 const android = /Android/i.test(navigator.userAgent);
-const safe = new URLSearchParams(location.search).get("safe") === "1";
+const standalone = !!window.covenantModels;
+const safe =
+  standalone || new URLSearchParams(location.search).get("safe") === "1";
 function createRenderer(options: T.WebGLRendererParameters) {
   const canvas = options.canvas as HTMLCanvasElement;
-  const context = safe
-    ? null
-    : canvas.getContext("webgl2", {
-        alpha: true,
-        antialias: false,
-        powerPreference: "default",
-      });
+  if (safe) return softwareRenderer(canvas);
+  let context;
+  try {
+    context = canvas.getContext("webgl2", {
+      alpha: true,
+      antialias: false,
+      powerPreference: "default",
+    });
+  } catch {
+    return softwareRenderer(canvas);
+  }
   if (!context) return softwareRenderer(canvas);
   return new T.WebGLRenderer({
     canvas,
@@ -53,6 +59,9 @@ const game = new Session(
   },
   () => useGame.setState((s) => ({ revision: s.revision + 1 })),
 );
+// Temporary recovery for a missing optional model. Leave saved ownership intact.
+if (standalone && new URLSearchParams(location.search).has("starter"))
+  game.runner = runners[0];
 let previous = performance.now();
 function pause(value: boolean) {
   previous = performance.now();
@@ -119,12 +128,7 @@ function world({
     scene,
     shadow,
     path,
-    rows: rows.map((row) => {
-      const solid = row.props[0][0].material;
-      const fade = solid.clone();
-      fade.transparent = true;
-      return { ...row, solid, fade };
-    }),
+    rows,
     motes,
     tokens,
     transform,
@@ -324,30 +328,25 @@ function Course({
     camera.updateProjectionMatrix();
 
     tokens.count = 0;
-    rows.forEach(({ group, props, solid, fade }, i) => {
+    rows.forEach(({ group, props }, i) => {
       const row = run.rows[i];
       const gap = d - row.z;
-      // A passed row never travels into the camera, even on a slow frame.
-      const opacity = visibilityAfterPass(gap, run.speed);
-      group.position.z = Math.min(gap, c.hitDepth);
-      group.visible = opacity > 0 && gap > (art.compact ? -47 : -69);
-      if (group.visible) {
-        fade.opacity = opacity;
+      // Retract the solid obstacles through the pavement immediately after
+      // clearance. Limit foreground travel independently of running speed.
+      const progress = passProgress(gap, run.speed);
+      group.position.set(0, -2.25 * progress, Math.min(gap, c.hitDepth + 0.24));
+      group.visible = progress < 1 && gap > (art.compact ? -47 : -69);
+      if (group.visible)
         props.forEach((lane, j) =>
           lane.forEach((m, k) => {
             m.visible = row.blocks[j] === kinds[k];
-            if (m.visible) {
-              m.material = opacity < 1 ? fade : solid;
-              m.castShadow = opacity === 1;
-            }
           }),
         );
-      }
       for (let j = 0; j < coinsPerRow; j++) {
         const lead = coinLead(row, j),
           z = gap + lead;
         if (row.coins & (1 << j) || z < (art.compact ? -43 : -63)) continue;
-        const scale = visibilityAfterPass(z, run.speed, c.pickup);
+        const scale = 1 - passProgress(z, run.speed, c.pickup);
         if (!scale) continue;
         transform.scale.setScalar(scale);
         transform.position.set(
@@ -554,6 +553,10 @@ const actions: Record<string, Action> = {
 };
 function App() {
   const [loaded, setLoaded] = React.useState(false);
+  const [recover, setRecover] = React.useState(false);
+  useEffect(() => {
+    if (loaded) document.documentElement.dataset.ready = "true";
+  }, [loaded]);
   const [low, setLow] = React.useState(() => {
     try {
       const preference = localStorage.getItem("covenant.low");
@@ -704,12 +707,19 @@ function App() {
       <Canvas
         shadows={low ? false : "percentage"}
         dpr={low ? (android ? 0.78 : 1) : [1, 1.5]}
-        gl={createRenderer}
+        key={recover ? "recovery" : "initial"}
+        gl={
+          recover
+            ? (options) => softwareRenderer(options.canvas as HTMLCanvasElement)
+            : createRenderer
+        }
         onCreated={({ gl }) => {
           gl.domElement.addEventListener("webglcontextlost", (e) => {
             e.preventDefault();
             pause(true);
+            setLoaded(false);
             setLow(true);
+            setRecover(true);
           });
           if (!gl.extensions.has("EXT_color_buffer_float")) {
             capability(false);
@@ -726,7 +736,10 @@ function App() {
       </Canvas>
       {!loaded && (
         <div className="loading">
-          Loading the road… <a href="?safe=1">Use compatibility mode</a>
+          Loading the road…{" "}
+          <a href={standalone ? "/android.html?starter=1" : "/android.html"}>
+            {standalone ? "Restart with David" : "Open Android version"}
+          </a>
         </div>
       )}
       <header
@@ -1001,8 +1014,8 @@ class StartupGuard extends React.Component<React.PropsWithChildren> {
     return this.state.error ? (
       <div className="loading">
         Game could not load.{" "}
-        <a href={safe ? "./" : "?safe=1"}>
-          {safe ? "Retry" : "Use compatibility mode"}
+        <a href={standalone ? "/android.html?starter=1" : "/android.html"}>
+          {standalone ? "Restart with David" : "Open Android version"}
         </a>
       </div>
     ) : (

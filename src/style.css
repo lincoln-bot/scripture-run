@@ -921,3 +921,26 @@ button:focus-visible {
   padding: 13px;
   text-decoration: underline;
 }
+
+/* Older Android WebViews may discard Tailwind's layered positioning rules. */
+main[data-phase] {
+  position: fixed;
+  inset: 0;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  overflow: hidden;
+}
+main[data-phase] > section {
+  position: absolute;
+  inset: 0;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+}
+main[data-phase] > section button {
+  pointer-events: auto;
+}

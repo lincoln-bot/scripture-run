@@ -20,11 +20,27 @@
           font: 20px sans-serif;
         "
       >
-        Loading Covenant Run…<br /><br /><a style="color: #fff" href="?safe=1"
-          >Use compatibility mode</a
+        Loading Covenant Run…<br /><br /><a
+          style="color: #fff"
+          href="/android.html?starter=1"
+          >Open Android version</a
         >
       </div>
     </div>
+    <script>
+      // Recover even when the module itself never loads. Never redirect a
+      // running game, or bounce between the normal and bundled pages.
+      if (
+        /Android/i.test(navigator.userAgent) &&
+        !document.documentElement.hasAttribute("data-bundled") &&
+        "%MODE%" === "production"
+      ) {
+        setTimeout(function () {
+          if (!document.documentElement.dataset.ready)
+            location.replace("/android.html?starter=1");
+        }, 14000);
+      }
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

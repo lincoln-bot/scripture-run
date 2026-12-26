@@ -4,7 +4,7 @@
   "description": "",
   "scripts": {
     "test": "node --test tests/*.mjs",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node tools/android.mjs",
     "dev": "vite",
     "preview": "vite preview"
   },
