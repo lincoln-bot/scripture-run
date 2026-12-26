@@ -16,6 +16,7 @@ import { coin, obstacle } from "./models";
 import "@fontsource/cinzel/latin-900.css";
 import "@fontsource/barlow-condensed/latin-700.css";
 import "./style.css";
+import { visibilityAfterPass } from "./pass";
 import { pursuit } from "./pursuit";
 import { Session } from "./session";
 import { shadeStreet } from "./mobile";
@@ -118,7 +119,12 @@ function world({
     scene,
     shadow,
     path,
-    rows,
+    rows: rows.map((row) => {
+      const solid = row.props[0][0].material;
+      const fade = solid.clone();
+      fade.transparent = true;
+      return { ...row, solid, fade };
+    }),
     motes,
     tokens,
     transform,
@@ -318,23 +324,36 @@ function Course({
     camera.updateProjectionMatrix();
 
     tokens.count = 0;
-    rows.forEach(({ group, props }, i) => {
+    rows.forEach(({ group, props, solid, fade }, i) => {
       const row = run.rows[i];
       const gap = d - row.z;
-      group.position.z = gap;
-      group.visible = gap > (art.compact ? -47 : -69);
-      props.forEach((lane, j) =>
-        lane.forEach((m, k) => (m.visible = row.blocks[j] === kinds[k])),
-      );
+      // A passed row never travels into the camera, even on a slow frame.
+      const opacity = visibilityAfterPass(gap, run.speed);
+      group.position.z = Math.min(gap, c.hitDepth);
+      group.visible = opacity > 0 && gap > (art.compact ? -47 : -69);
+      if (group.visible) {
+        fade.opacity = opacity;
+        props.forEach((lane, j) =>
+          lane.forEach((m, k) => {
+            m.visible = row.blocks[j] === kinds[k];
+            if (m.visible) {
+              m.material = opacity < 1 ? fade : solid;
+              m.castShadow = opacity === 1;
+            }
+          }),
+        );
+      }
       for (let j = 0; j < coinsPerRow; j++) {
         const lead = coinLead(row, j),
           z = gap + lead;
-        if (row.coins & (1 << j) || z > 6 || z < (art.compact ? -43 : -63))
-          continue;
+        if (row.coins & (1 << j) || z < (art.compact ? -43 : -63)) continue;
+        const scale = visibilityAfterPass(z, run.speed, c.pickup);
+        if (!scale) continue;
+        transform.scale.setScalar(scale);
         transform.position.set(
           (row.trail - 1) * c.lane,
           c.coinHeight + coinLift(row, lead) + 0.052 * Math.sin(time * 3 + j),
-          z,
+          Math.min(z, c.pickup),
         );
         transform.rotation.y = time * 3.4 + j * 0.36;
         transform.updateMatrix();

@@ -19,6 +19,10 @@ export function softwareRenderer(canvas: HTMLCanvasElement) {
   const frustum = new T.Frustum();
   let joints = new Float32Array(0);
   let doubleSided = false;
+  // Ordered coverage keeps the runner visible through fading geometry
+  // without a second framebuffer or a sort on software-rendered phones.
+  const coverage = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  let threshold = 16;
   // Bake a single local-space matrix for each joint, rather than forming
   // the same matrix again for every vertex influenced by that joint.
   function skin(mesh: T.SkinnedMesh) {
@@ -82,6 +86,8 @@ export function softwareRenderer(canvas: HTMLCanvasElement) {
       ) {
         if (u < -0.00001 || v < -0.00001 || u + v > 1.00001) continue;
         if (z > depth[i]) {
+          if (threshold < 16 && coverage[(y & 3) * 4 + (x & 3)] >= threshold)
+            continue;
           pixels[i] = rgb;
           depth[i] = z;
         }
@@ -95,7 +101,8 @@ export function softwareRenderer(canvas: HTMLCanvasElement) {
       normals = g.attributes.normal;
     if (!pos || !colors) return;
     const mat = mesh.material as T.MeshStandardMaterial;
-    if (mat.opacity < 0.5) return;
+    threshold = Math.round(mat.opacity * 16);
+    if (!threshold) return;
     if (vertices.length < pos.count * 3)
       vertices = new Float32Array(pos.count * 3);
     const e = matrix.elements;
