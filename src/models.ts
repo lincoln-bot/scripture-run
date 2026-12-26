@@ -346,27 +346,41 @@ export function obstacle(k: Kind) {
       b("#ec9b47", 0, 0.65, 0.51, 1.42, 0.1, 0.06, cube, s * 0.43);
     }
   } else if (k === "pillar") {
-    b("#b76044", 0, 1.58, 0, 1.24, 3.15, 1.1);
-    for (const y of [0.24, 2.98]) b(cream, 0, y, 0, 1.54, 0.42, 1.32);
-    for (const y of [0.55, 2.68]) b(dark, 0, y, 0, 1.33, 0.13, 1.18);
-    b(dark, 0, 1.6, 0.56, 0.72, 0.72, 0.04, cube, 0.785);
-    b(gold, 0, 1.6, 0.59, 0.46, 0.46, 0.04, cube, 0.785);
+    // Keep the pillar taller than the jump apex and below the sightline.
+    b("#b76044", 0, 1.07, 0, 1.08, 2.12, 0.96);
+    for (const y of [0.17, 2.01]) b(cream, 0, y, 0, 1.31, 0.3, 1.1);
+    for (const y of [0.37, 1.81]) b(dark, 0, y, 0, 1.17, 0.1, 1.02);
+    b(dark, 0, 1.09, 0.49, 0.69, 0.69, 0.04, cube, 0.785);
+    b(gold, 0, 1.09, 0.52, 0.43, 0.43, 0.04, cube, 0.785);
   } else {
+    // Keep the opening and gold lower edge fixed for the slide animation.
+    const arch = k === "arch";
+    const postHeight = arch ? 1.84 : 1.81;
     for (const s of [-1, 1])
       b(
-        k === "arch" ? sand : wood,
+        arch ? sand : wood,
         s * 0.953,
-        1.36,
+        postHeight / 2,
         0,
-        k === "arch" ? 0.235 : 0.09,
-        2.72,
+        arch ? 0.19 : 0.09,
+        postHeight,
         0.27,
       );
-    b(k === "arch" ? sand : "#ac2330", 0, 1.91, 0, 1.98, 1.45, 0.34);
+    b(arch ? sand : "#ac2330", 0, 1.49, 0, 1.98, 0.61, 0.34);
     b(gold, 0, 1.22, 0, 2, 0.085, 0.39);
     for (const s of [-1, 1])
-      b("#fff2bb", s * 0.2, 1.78, 0.19, 0.55, 0.13, 0.07, cube, s * 0.55);
-    if (k === "arch") b(cream, 0, 2.68, 0, 2.15, 0.23, 0.49);
+      b(
+        arch ? dark : "#fff2bb",
+        s * 0.19,
+        1.51,
+        0.19,
+        0.5,
+        0.115,
+        0.07,
+        cube,
+        s * 0.55,
+      );
+    if (arch) b(cream, 0, 1.85, 0, 2.1, 0.14, 0.42);
   }
   return finish();
 }
