@@ -84,9 +84,12 @@ Serve the production build on localhost with `npm run preview -- --port 3554` an
 
 ## Vercel deployment
 
-1. From the repository root, run `git push origin main`.
-2. In [Vercel](https://vercel.com/new), import `lincoln-bot/covenant-run`. Choose the Vite preset and the repository root (`.`). Use Node.js 24.x, `npm ci`, `npm run build` and output directory `dist`. No environment variables are required.
-3. Deploy and open the assigned HTTPS address. For a custom domain, add it in **Settings → Domains** and apply the DNS records Vercel provides.
-4. Start a run, refresh a nested path and test offline after the service worker has finished caching the game.
+[Play Scripture Run](https://scripture-run.vercel.app/)
+
+Vercel builds the [GitHub repository](https://github.com/lincoln-bot/scripture-run) when a push or merge updates `main`. A successful production build updates the public address above. Check the [deployment history](https://vercel.com/lincs4/scripture-run/deployments) for the commit and build logs.
+
+Before pushing, run `npm test` and `npm run build`. The Vite project builds from the repository root and outputs `dist`. No environment variables are required.
+
+After deployment, start a run, refresh a nested path and test offline after the service worker finishes caching the game.
 
 Assets and the PWA are served at the origin root. Browser saves and installed apps are tied to their original domain. Install again from your final domain to use that address.
