@@ -71,3 +71,13 @@ Start `npm run preview -- --port 3000`. Each script uses an isolated Chromium se
 - `node check-controls.mjs` checks landscape navigation, insufficient funds, jump, slide and crash audio calls. Voice checks intercept speech requests. Device speech quality and real phone frame rate need a physical browser.
 
 For on-device measurement, add `?perf=1` to the URL. The running HUD shows frames per second and the current drawing resolution multiplier, averaged over one-second intervals for frame rate.
+
+## Install and play offline
+
+Made by Lincoln Runatsa · [@lincolnrunatsa](https://www.instagram.com/lincolnrunatsa/)
+
+Open the HTTPS site online once and let the game finish caching before disconnecting. Use **Install App** on the start screen when Chrome or Edge offers installation. In iOS Safari, tap **Share** and **Add to Home Screen**. The installed title is Covenant Run and compact launchers may show Scripture Run.
+
+`npm run icons` renders the square SVG in `public/icons/emblem.svg` to the root-level install icons. `npm run build` regenerates them and builds the Android page before Workbox collects assets. The production worker caches both pages, all characters, textures, music, fonts and quiz code. Updates activate automatically without forcing a page reload during play.
+
+Serve the production build on localhost with `npm run preview -- --port 3554` and run `node check-pwa.mjs` to check installability, cached launches, audio byte ranges and installation UI. Set `URL` to test an HTTPS deployment.

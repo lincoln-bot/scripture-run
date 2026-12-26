@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+ <defs>
+  <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#aa254a"/><stop offset=".32" stop-color="#ff681c"/><stop offset=".68" stop-color="#ffce32"/><stop offset="1" stop-color="#e54b16"/></linearGradient>
+  <linearGradient id="stone" x2=".18" y2="1"><stop stop-color="#ffc043"/><stop offset=".55" stop-color="#fa681a"/><stop offset="1" stop-color="#a3312d"/></linearGradient>
+  <linearGradient id="road" x2="0" y2="1"><stop stop-color="#ffde55"/><stop offset="1" stop-color="#ee5215"/></linearGradient>
+  <linearGradient id="gold" x2=".4" y2="1"><stop stop-color="#fffed1"/><stop offset=".54" stop-color="#ffdc20"/><stop offset="1" stop-color="#fb8211"/></linearGradient>
+  <g id="gate">
+   <path fill="#632035" d="M0 0H284V42Q87 75 108 339L0 410Z"/>
+   <path fill="url(#stone)" d="M0 0H264V38Q57 58 80 335L0 372Z"/>
+   <path stroke="#ab3926" stroke-width="8" fill="none" d="M25 4L132 91M0 91L99 150M0 188L81 201M164 0L182 60M0 277H79"/>
+   <path fill="#ffbf3d" d="M255 24C147 36 74 107 73 221H87Q106 64 255 42Z"/>
+   <path fill="#601531" d="M0 219H107V245H0Z"/><path fill="#ffb936" d="M0 212H113V226H0Z"/>
+  </g>
+  <g id="coin" stroke-linejoin="round">
+   <circle r="32" cy="5" fill="#9a3218" stroke="#46192b" stroke-width="7"/>
+   <circle r="31" fill="url(#gold)" stroke="#fff187" stroke-width="5"/>
+   <circle r="23" fill="#ed7905" stroke="#bd5007" stroke-width="3"/>
+   <path d="M0-19L14 0 0 19-14 0Z" fill="#fff05a"/>
+   <path fill="white" d="M-22-44L-17-28 0-23-17-19-22-2-26-19-42-23-26-28Z"/>
+  </g>
+ </defs>
+ <rect width="512" height="512" fill="url(#sky)"/>
+ <circle cx="253" cy="232" r="156" fill="#ffbd21"/>
+ <circle cx="253" cy="232" r="136" fill="#fff692"/>
+ <path fill="#f9911a" d="M0 285L84 254 139 272 231 224 318 259 387 221 512 277V354H0Z"/>
+ <path fill="#c14a22" d="M0 280H135V244H158V263H182V255H220V278H314V245H335Q351 197 389 230V274H414V241H512V351H0Z"/>
+ <use href="#gate"/><use href="#gate" transform="translate(512) scale(-1 1)"/>
+ <path fill="#36172d" d="M0 0H512V101Q421 5 256 21Q89 5 0 101Z"/>
+ <path fill="#531431" d="M58 361L91 351Q103 234 135 173L124 163Q73 235 58 361M128 168Q55 112 24 192Q77 157 111 177Q46 172 43 235Q81 191 119 183Q91 213 117 246Q121 200 137 182Q173 195 186 226Q193 181 146 167Q182 142 214 162Q187 106 135 155Q144 115 168 100Q120 92 118 145Q100 95 52 124Q96 131 128 168"/>
+ <path fill="#962136" d="M0 316L188 309H362L512 322V512H0Z"/>
+ <path fill="url(#road)" d="M206 309H310L501 512H0Z"/>
+ <path fill="#451731" d="M0 361L184 310 0 421ZM512 360L328 310 512 423ZM0 463L183 335 0 510ZM512 461L339 338 512 510Z"/>
+ <path fill="#ffea71" d="M158 512L243 319H271L376 512Z"/>
+ <ellipse cx="268" cy="453" rx="117" ry="15" fill="#a33321" opacity=".73"/>
+ <g id="hero">
+ <path fill="#21152f" stroke="#21152f" stroke-width="8" stroke-linejoin="round" d="M278 176L275 154Q256 147 259 119Q247 96 280 89Q313 72 330 101L332 125L342 140L332 143L326 165L304 164L303 182Q323 187 331 211L350 246L389 220L395 200L415 196L424 215L410 234L359 284Q343 298 329 278L303 250L277 298L327 331Q344 341 338 362L309 422L338 443Q343 454 324 454L273 448L269 432L293 367L234 343L187 385L117 375L93 402L78 394L91 344L110 336L120 344L169 347L210 292L240 218L197 220L159 255L151 275L128 273L121 254L139 237L179 184L243 171Z"/>
+ <path fill="#f85516" d="M265 173Q232 145 190 153L153 146Q170 169 220 174L179 189L248 183Z"/>
+ <path fill="#0e8583" d="M256 172L300 179L319 195L297 236L273 284L217 273L236 217L226 192Z"/>
+ <path fill="#10c3ad" d="M256 172L294 178L269 187L235 206L226 192ZM221 293L254 304L209 340L196 330Z"/>
+ <path fill="#ffb318" d="M261 123L335 108L332 124L265 136ZM216 273L280 285L276 298L211 285Z"/>
+ <path fill="#8d3628" d="M319 141L333 140L323 158H305ZM188 197L214 192L199 208L173 220ZM314 345L328 354L303 400L311 363Z"/>
+ <path fill="url(#gold)" stroke="#431930" stroke-width="6" paint-order="stroke" transform="rotate(16 262 221)" d="M252 182H273V202H294V221H273V266H252V221H231V202H252Z"/>
+ <path fill="#fffce3" d="M253 167L258 184L274 188L258 192L253 208L248 192L232 188L248 184Z"/>
+ </g>
+ <use href="#coin" transform="translate(367 325) scale(.52)"/>
+ <use href="#coin" transform="translate(401 372) scale(.75)"/>
+ <use href="#coin" transform="translate(445 441) scale(1.13)"/>
+</svg>

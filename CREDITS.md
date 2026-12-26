@@ -31,3 +31,9 @@ The course, arches, canopies, buildings, palm geometry, coins, obstacles, sky, d
 - [Barlow Condensed](https://fontsource.org/fonts/barlow-condensed) by Jeremy Tribby, SIL Open Font License 1.1, via @fontsource/barlow-condensed.
 
 Both font licenses are included in public.
+
+## App emblem and creator
+
+Made by Lincoln Runatsa · [@lincolnrunatsa](https://www.instagram.com/lincolnrunatsa/)
+
+The original sunset, runner and shekel emblem is in [public/icons/emblem.svg](public/icons/emblem.svg). [tools/icons.mjs](tools/icons.mjs) generates the favicon and PNGs using Sharp.

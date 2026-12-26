@@ -16,6 +16,7 @@ import { coin, obstacle } from "./models";
 import "@fontsource/cinzel/latin-900.css";
 import "@fontsource/barlow-condensed/latin-700.css";
 import "./style.css";
+import { InstallButton } from "./components/InstallButton";
 import { bindSwipes } from "./swipe";
 import { passProgress } from "./pass";
 import { pursuit } from "./pursuit";
@@ -874,23 +875,30 @@ function App() {
             </div>
             <h1>{ready ? "Covenant Run" : "Paused"}</h1>
             {ready ? (
-              <button
-                aria-label="Choose runner"
-                className="choose pointer-events-auto"
-                onClick={() => {
-                  setIndex(runners.indexOf(game.runner));
-                  show("gallery");
-                }}
-              >
-                <Icon name="people" /> {runner.name} <Icon name="next" />
-              </button>
+              <div className="menu-actions">
+                <button
+                  aria-label="Choose runner"
+                  className="choose pointer-events-auto"
+                  onClick={() => {
+                    setIndex(runners.indexOf(game.runner));
+                    show("gallery");
+                  }}
+                >
+                  <Icon name="people" /> {runner.name} <Icon name="next" />
+                </button>
+                <InstallButton />
+              </div>
             ) : (
               <div className="sub">
                 {runner.name} · {2 - game.revives} revives left
               </div>
             )}
           </div>
-          <footer className="absolute w-full">
+          <footer
+            className={
+              ready ? "signed-menu absolute w-full" : "absolute w-full"
+            }
+          >
             <button
               className="start pointer-events-auto"
               disabled={!loaded}
@@ -916,6 +924,19 @@ function App() {
               </div>
             </div>
             <div className="swipe">← → Change lanes · ↑ Jump · ↓ Slide</div>
+            {ready && (
+              <div className="signature">
+                Made by Lincoln Runatsa <span aria-hidden="true">✦</span>{" "}
+                <a
+                  href="https://www.instagram.com/lincolnrunatsa/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Lincoln Runatsa on Instagram"
+                >
+                  @lincolnrunatsa
+                </a>
+              </div>
+            )}
           </footer>
         </section>
       ) : phase === "quiz" && q ? (

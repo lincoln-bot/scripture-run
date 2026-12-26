@@ -4,9 +4,10 @@
   "description": "",
   "scripts": {
     "test": "node --test tests/*.mjs",
-    "build": "tsc --noEmit && vite build && node tools/android.mjs",
+    "build": "npm run icons && tsc --noEmit && vite build",
     "dev": "vite",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "icons": "node tools/icons.mjs"
   },
   "keywords": [],
   "author": "",
@@ -29,9 +30,15 @@
     "@vitejs/plugin-react": "^6.4.0",
     "playwright-core": "^1.66.1",
     "prettier": "^3.10.3",
+    "sharp": "^0.35.6",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.1.2",
-    "vite": "^8.4.6"
+    "vite": "^8.4.6",
+    "vite-plugin-pwa": "^2.0.0",
+    "workbox-core": "^7.4.1",
+    "workbox-precaching": "^7.4.1",
+    "workbox-range-requests": "^7.4.1",
+    "workbox-routing": "^7.4.1"
   },
   "private": true
 }
