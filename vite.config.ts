@@ -1,7 +1,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwind from "@tailwindcss/vite";
-import { readdirSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { VitePWA } from "vite-plugin-pwa";
 export default defineConfig({
@@ -10,6 +10,19 @@ export default defineConfig({
   plugins: [
     react(),
     tailwind(),
+    {
+      name: "inline-launch-emblem",
+      transformIndexHtml: {
+        order: "pre",
+        handler(html) {
+          const icon = readFileSync("public/icons/emblem.svg", "base64");
+          return html.replace(
+            'src="/favicon.svg"',
+            'src="data:image/svg+xml;base64,' + icon + '"',
+          );
+        },
+      },
+    },
     {
       name: "android-recovery-page",
       apply: "build",

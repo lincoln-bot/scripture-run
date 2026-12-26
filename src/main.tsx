@@ -195,10 +195,13 @@ function Course({
     transform,
     fx,
   } = useMemo(() => world(art), [art]);
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => onReady(true));
-    return () => cancelAnimationFrame(frame);
-  }, [onReady]);
+  // Renderer draws at priority 1. Signal readiness only after its first pass.
+  const presented = useRef(false);
+  useFrame(() => {
+    if (presented.current) return;
+    presented.current = true;
+    onReady(true);
+  }, 2);
   const cam = useRef<T.PerspectiveCamera>(null!);
   useFrame(({ gl, size, setDpr, viewport }) => {
     const now = performance.now();
@@ -590,11 +593,15 @@ const actions: Record<string, Action> = {
   KeyS: "slide",
   ArrowDown: "slide",
 };
+function revealGame(ready: boolean) {
+  document.documentElement.dataset.ready = String(ready);
+  document.getElementById("root")!.toggleAttribute("inert", !ready);
+}
 function App() {
   const [loaded, setLoaded] = React.useState(false);
   const [recover, setRecover] = React.useState(false);
-  useEffect(() => {
-    if (loaded) document.documentElement.dataset.ready = "true";
+  React.useLayoutEffect(() => {
+    revealGame(loaded);
   }, [loaded]);
   const [low, setLow] = React.useState(() => {
     try {
@@ -750,14 +757,6 @@ function App() {
           preview={preview}
         />
       </Canvas>
-      {!loaded && (
-        <div className="loading">
-          Loading the road…{" "}
-          <a href={standalone ? "/android.html?starter=1" : "/android.html"}>
-            {standalone ? "Restart with David" : "Open Android version"}
-          </a>
-        </div>
-      )}
       <header
         className={
           "absolute flex items-center gap-2 " + (playing ? "raceHud" : "")
@@ -1043,6 +1042,9 @@ function App() {
 }
 class StartupGuard extends React.Component<React.PropsWithChildren> {
   state = { error: false };
+  componentDidCatch() {
+    revealGame(true);
+  }
   static getDerivedStateFromError() {
     return { error: true };
   }
