@@ -111,3 +111,41 @@ test("faster launch, smooth acceleration and hard speed cap", () => {
   r.advance(60);
   assert.equal(r.speed, c.maxSpeed);
 });
+
+test("jump is consumed on the landing step, or expires outside the buffer", () => {
+  assert.equal(c.buffer, 0.15);
+  for (const lead of [0.1, 0.14, 0.17]) {
+    const r = new Run();
+    r.input("jump");
+    r.advance(c.rise + c.fall - lead);
+    r.input("jump");
+    r.advance(lead);
+    assert.equal(r.air, lead <= c.buffer ? 0 : -1);
+    assert.equal(r.queue.length, 0);
+  }
+});
+test("a drop supersedes a buffered jump and grants a full slide on touchdown", () => {
+  const r = new Run();
+  r.input("jump");
+  r.advance(c.rise);
+  r.input("jump");
+  r.advance(0.02);
+  r.input("slide");
+  r.advance(c.drop / 2);
+  assert.ok(r.y > 0 && r.drop > 0);
+  assert.equal(r.slide, 0);
+  r.advance(c.drop / 2);
+  assert.equal(r.y, 0);
+  assert.equal(r.slide, c.slide);
+  assert.equal(r.queue.length, 0);
+});
+test("row pool reuses block arrays and resets coins when recycled", () => {
+  const r = new Run();
+  const pool = r.rows.map((row) => row.blocks);
+  r.rows[0].coins = 511;
+  r.shield = 20;
+  r.advance(3);
+  assert.ok(r.rows[0].z > 100);
+  assert.equal(r.rows[0].coins, 0);
+  r.rows.forEach((row, i) => assert.equal(row.blocks, pool[i]));
+});

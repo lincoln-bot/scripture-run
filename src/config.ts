@@ -1,9 +1,9 @@
 // Lengths in world units, time in seconds. Camera FOV in degrees, rotations in radians.
 export const config = {
   lane: 2.15,
-  laneSeconds: 0.092,
-  buffer: 0.12,
-  swipePixels: 14,
+  laneSeconds: 0.075,
+  buffer: 0.15,
+  swipePixels: 24,
   rise: 0.235,
   fall: 0.185,
   height: 1.8,

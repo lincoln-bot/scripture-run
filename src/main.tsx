@@ -16,12 +16,21 @@ import { coin, obstacle } from "./models";
 import "@fontsource/cinzel/latin-900.css";
 import "@fontsource/barlow-condensed/latin-700.css";
 import "./style.css";
+import { bindSwipes } from "./swipe";
 import { passProgress } from "./pass";
 import { pursuit } from "./pursuit";
 import { Session } from "./session";
 import { shadeStreet } from "./mobile";
 import { softwareRenderer } from "./compat";
 const android = /Android/i.test(navigator.userAgent);
+const mobile = android || matchMedia("(pointer: coarse)").matches;
+const maxDpr = Math.min(window.devicePixelRatio || 1, mobile ? 1.25 : 1.5);
+function showNumber(id: string, value: number) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const next = String(value);
+  if (el.textContent !== next) el.textContent = next;
+}
 const standalone = !!window.covenantModels;
 const safe =
   standalone || new URLSearchParams(location.search).get("safe") === "1";
@@ -92,8 +101,19 @@ function world({
       opacity: 0.41,
     }),
   );
+  if (software) {
+    const colors = new Float32Array(
+      shadow.geometry.attributes.position.count * 3,
+    );
+    const tone = new T.Color("#ad7858");
+    for (let i = 0; i < colors.length; i += 3) tone.toArray(colors, i);
+    shadow.geometry.setAttribute("color", new T.BufferAttribute(colors, 3));
+  }
   shadow.rotation.x = -Math.PI / 2;
   shadow.scale.set(0.54, 0.32, 1);
+  const chaserShadow = shadow.clone();
+  chaserShadow.material = shadow.material.clone();
+  chaserShadow.material.opacity = software ? 1 : 0.3;
   const blocks = kinds.map(obstacle),
     token = coin(compact);
   for (const block of blocks) block.castShadow = block.receiveShadow = true;
@@ -104,6 +124,7 @@ function world({
     game.run.rows.length * coinsPerRow,
   );
   tokens.frustumCulled = false;
+  tokens.instanceMatrix.setUsage(T.DynamicDrawUsage);
   const transform = new T.Object3D();
   const fx = feedback();
   scene.add(fx.dust.mesh, fx.sparks.mesh, motes);
@@ -115,6 +136,8 @@ function world({
       blocks.map((m) => {
         const a = m.clone();
         a.position.x = (i - 1) * c.lane;
+        a.updateMatrix();
+        a.matrixAutoUpdate = false;
         group.add(a);
         return a;
       }),
@@ -123,10 +146,11 @@ function world({
     return { group, props };
   });
   if (compact && !software) shadeStreet(path.root);
-  scene.add(shadow);
+  scene.add(shadow, chaserShadow);
   return {
     scene,
     shadow,
+    chaserShadow,
     path,
     rows,
     motes,
@@ -159,10 +183,17 @@ function Course({
   const meter = useRef({ frames: 0, total: 0 });
 
   const art = useArt();
-  const { scene, shadow, path, rows, motes, tokens, transform, fx } = useMemo(
-    () => world(art),
-    [art],
-  );
+  const {
+    scene,
+    shadow,
+    chaserShadow,
+    path,
+    rows,
+    motes,
+    tokens,
+    transform,
+    fx,
+  } = useMemo(() => world(art), [art]);
   useEffect(() => {
     const frame = requestAnimationFrame(() => onReady(true));
     return () => cancelAnimationFrame(frame);
@@ -173,11 +204,11 @@ function Course({
     const elapsed = Math.max(0, (now - previous) / 1000);
     previous = now;
     if (document.hidden || game.paused) return;
-    const dt = Math.min(0.1, elapsed);
+    const dt = Math.min(0.05, elapsed);
     const before = game.run;
     const landings = before.landings,
       coins = before.coins,
-      air = before.air,
+      jumps = before.jumps,
       slide = before.slide;
     if (game.active) {
       if (diagnostics) {
@@ -206,34 +237,36 @@ function Course({
       ) {
         gl.adaptFrameTime(stats.total / stats.frames, size.width, size.height);
         stats.total = stats.frames = 0;
-      } else if (!art.software && stats.frames >= (android && low ? 12 : 90)) {
+      } else if (!art.software && stats.frames >= (mobile ? 24 : 90)) {
         const average = stats.total / stats.frames;
-        const min = low ? (android ? 0.5 : 0.72) : 0.85,
-          max = low ? 1 : Math.min(window.devicePixelRatio, 1.5);
-        const next = Math.max(
-          min,
-          Math.min(
-            max,
-            viewport.dpr +
-              (average > 0.04
-                ? -0.23
-                : average > 0.023
-                  ? -0.12
-                  : average < 0.0175
-                    ? 0.04
-                    : 0),
-          ),
-        );
-        if (next !== viewport.dpr) setDpr(next);
-        stats.total = 0;
-        stats.frames = 0;
+        const max = low ? Math.min(1, maxDpr) : maxDpr,
+          min = Math.min(max, low ? (mobile ? 0.5 : 0.72) : 0.85);
+        // Respond to missed frames quickly. Require sustained headroom to
+        // grow the buffer, since each resize costs a GPU allocation.
+        if (average >= 0.017 || stats.frames >= 90 || viewport.dpr >= max) {
+          const change =
+            average > 0.04
+              ? -0.23
+              : average > 0.0195
+                ? -0.12
+                : average < 0.017
+                  ? 0.04
+                  : 0;
+          const next = Math.max(min, Math.min(max, viewport.dpr + change));
+          if (next !== viewport.dpr) setDpr(next);
+          stats.total = 0;
+          stats.frames = 0;
+        }
       }
     }
-    if (!game.active) meter.current.frames = meter.current.total = 0;
+    if (!game.active) {
+      meter.current.frames = meter.current.total = 0;
+      quality.current.frames = quality.current.total = 0;
+    }
 
     game.advance(game.active ? dt : elapsed);
     if (before.coins > coins) sound.effect("coin");
-    if (air < 0 && before.air >= 0) sound.effect("jump");
+    if (before.jumps !== jumps) sound.effect("jump");
     if (before.slide > slide) sound.effect("slide");
 
     const { run, phase, remaining, selected } = game;
@@ -328,7 +361,8 @@ function Course({
     camera.updateProjectionMatrix();
 
     tokens.count = 0;
-    rows.forEach(({ group, props }, i) => {
+    for (let i = 0; i < rows.length; i++) {
+      const { group, props } = rows[i];
       const row = run.rows[i];
       const gap = d - row.z;
       // Retract the solid obstacles through the pavement immediately after
@@ -336,12 +370,13 @@ function Course({
       const progress = passProgress(gap, run.speed);
       group.position.set(0, -2.25 * progress, Math.min(gap, c.hitDepth + 0.24));
       group.visible = progress < 1 && gap > (art.compact ? -47 : -69);
-      if (group.visible)
-        props.forEach((lane, j) =>
-          lane.forEach((m, k) => {
-            m.visible = row.blocks[j] === kinds[k];
-          }),
-        );
+      if (group.visible) {
+        for (let j = 0; j < props.length; j++) {
+          const lane = props[j];
+          for (let k = 0; k < lane.length; k++)
+            lane[k].visible = row.blocks[j] === kinds[k];
+        }
+      }
       for (let j = 0; j < coinsPerRow; j++) {
         const lead = coinLead(row, j),
           z = gap + lead;
@@ -358,7 +393,7 @@ function Course({
         transform.updateMatrix();
         tokens.setMatrixAt(tokens.count++, transform.matrix);
       }
-    });
+    }
     tokens.instanceMatrix.needsUpdate = true;
     motes.visible = !low;
     if (!low) {
@@ -416,7 +451,7 @@ function Course({
           ? "stumble"
           : !active
             ? "idle"
-            : run.slide > 0
+            : run.slide > 0 || run.drop > 0
               ? "slide"
               : run.air >= 0
                 ? "jump"
@@ -427,7 +462,9 @@ function Course({
       motion === "jump"
         ? run.air
         : motion === "slide"
-          ? c.slide - run.slide
+          ? run.drop > 0
+            ? 0
+            : c.slide - run.slide
           : motion === "land"
             ? 0.14 - landing.current
             : undefined;
@@ -441,9 +478,12 @@ function Course({
     if (phase !== "quiz")
       hero.animate(motion, dt, run.speed, d, impactTime ?? pose);
     shadow.position.set(run.x, 0.037, 0);
-    shadow.material.opacity = (low ? 0.35 : 0.17) / (1 + run.y);
+    shadow.material.opacity = art.software
+      ? 1 / (1 + run.y)
+      : (low ? 0.35 : 0.17) / (1 + run.y);
 
     giant.body.visible = approach >= 0;
+    chaserShadow.visible = giant.body.visible && runner.asset !== "Wave";
     if (!giant.body.visible) {
       chaseSide.current = run.x < -0.5 ? 1 : -1;
       chaseX.current = run.x;
@@ -477,6 +517,9 @@ function Course({
           approach,
         ),
       );
+      chaserShadow.position.copy(giant.body.position);
+      chaserShadow.position.y = 0.036;
+      chaserShadow.scale.set(humanoid ? 0.63 : 1.16, humanoid ? 0.38 : 0.65, 1);
       giant.body.rotation.y =
         side * (humanoid ? 0.35 + 0.51 * grab : (wave ? 0.36 : 0.57) * grab);
       if (phase !== "quiz")
@@ -497,16 +540,11 @@ function Course({
       bar.style.transform = "scaleX(" + remaining / c.quiz + ")";
     const shield = document.getElementById("shield");
     if (shield) shield.hidden = run.shield <= 0;
-    for (const [id, val] of [
-      ["distance", Math.floor(d)],
-      ["coins", phase === "menu" ? game.bank : run.coins],
-
-      ["seconds", Math.ceil(remaining)],
-      ["count", Math.ceil((3 * remaining) / c.countdown)],
-    ] as const) {
-      const el = document.getElementById(id);
-      if (el && el.textContent !== String(val)) el.textContent = String(val);
-    }
+    showNumber("distance", Math.floor(d));
+    showNumber("coins", phase === "menu" ? game.bank : run.coins);
+    if (phase === "quiz") showNumber("seconds", Math.ceil(remaining));
+    if (phase === "countdown")
+      showNumber("count", Math.ceil((3 * remaining) / c.countdown));
   });
   return (
     <>
@@ -514,7 +552,7 @@ function Course({
       <fog attach="fog" args={["#ffb377", 11, art.compact ? 47 : 74]} />
       <hemisphereLight args={["#ffece5", "#ffb482", 1.63]} />
       <directionalLight
-        castShadow={!low}
+        castShadow={!mobile && !low}
         shadow-mapSize={[1024, 1024]}
         shadow-bias={-0.00035}
         shadow-normalBias={0.026}
@@ -598,10 +636,16 @@ function App() {
       window.removeEventListener("keydown", unlock);
     };
   }, []);
-  const touch = useRef<number[] | null>(null);
-  useEffect(() => {
-    touch.current = null;
-  }, [phase, paused]);
+  const surface = useRef<HTMLElement>(null);
+  React.useLayoutEffect(() => {
+    if (!loaded || (!playing && !preview)) return;
+    return bindSwipes(surface.current!, (action) => {
+      if (preview) {
+        if (action === "left" || action === "right")
+          move(action === "left" ? 1 : -1);
+      } else game.input(action);
+    });
+  }, [playing, preview, loaded]);
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (e.repeat || !loaded) return;
@@ -669,44 +713,15 @@ function App() {
 
   return (
     <main
-      style={{ touchAction: playing ? "none" : "pan-y" }}
+      ref={surface}
       data-phase={phase}
       className="fixed inset-0 overflow-hidden select-none"
-      onPointerDown={(e) => {
-        if (
-          (playing || preview) &&
-          !(e.target as HTMLElement).closest("button")
-        )
-          touch.current = [e.clientX, e.clientY];
-      }}
-      onPointerMove={(e) => {
-        if ((!playing && !preview) || !touch.current) return;
-        const x = e.clientX - touch.current[0],
-          y = e.clientY - touch.current[1];
-        if (Math.max(Math.abs(x), Math.abs(y)) < c.swipePixels) return;
-        if (preview) {
-          if (Math.abs(x) > Math.abs(y)) move(x < 0 ? 1 : -1);
-          touch.current = null;
-          return;
-        }
-        game.input(
-          Math.abs(x) > Math.abs(y)
-            ? x > 0
-              ? "right"
-              : "left"
-            : y > 0
-              ? "slide"
-              : "jump",
-        );
-        touch.current = null;
-      }}
-      onPointerUp={() => (touch.current = null)}
-      onPointerCancel={() => (touch.current = null)}
     >
       <div className={preview ? "studio" : "sky"} />
       <Canvas
-        shadows={low ? false : "percentage"}
-        dpr={low ? (android ? 0.78 : 1) : [1, 1.5]}
+        shadows={mobile || low ? false : "percentage"}
+        className="game-canvas"
+        dpr={low ? Math.min(maxDpr, mobile ? 0.72 : 1) : maxDpr}
         key={recover ? "recovery" : "initial"}
         gl={
           recover

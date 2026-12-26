@@ -20,16 +20,25 @@ const intro: (Kind | null)[][] = [
 // The opening stays repeatable. Each later group has a clear stretch,
 // then alternates light and dense rows. Even dense rows have a walkable lane.
 export function generate(n: number, z = c.firstRow + n * c.rowSpacing): Row {
-  if (n < intro.length)
-    return {
-      z,
-      blocks: [...intro[n]],
-      trail: [1, 1, 0, 0, 0][n],
-      arc: n === 0 || n === 3,
-      coins: 0,
-    };
+  return recycle(
+    { z, blocks: [null, null, null], coins: 0, arc: false, trail: 1 },
+    n,
+    z,
+  );
+}
+function recycle(row: Row, n: number, z: number) {
+  row.z = z;
+  row.coins = 0;
+  const blocks = row.blocks;
+  if (n < intro.length) {
+    for (let i = 0; i < 3; i++) blocks[i] = intro[n][i];
+    row.trail = n < 2 ? 1 : 0;
+    row.arc = n === 0 || n === 3;
+    return row;
+  }
+  blocks.fill(null);
   const beat = (n - intro.length) % (c.busyRows + c.restRows);
-  const blocks: Row["blocks"] = [null, null, null];
+
   const open = Math.floor(Math.random() * 3);
   let trail = open;
   if (beat >= c.restRows) {
@@ -41,13 +50,9 @@ export function generate(n: number, z = c.firstRow + n * c.rowSpacing): Row {
     const jump = blocks.findIndex((k) => k === "cart" || k === "barrel");
     if (jump >= 0 && Math.random() < 0.7) trail = jump;
   }
-  return {
-    z,
-    blocks,
-    trail,
-    coins: 0,
-    arc: blocks[trail] === "cart" || blocks[trail] === "barrel",
-  };
+  row.trail = trail;
+  row.arc = blocks[trail] === "cart" || blocks[trail] === "barrel";
+  return row;
 }
 // The same track-space coordinates drive pickup tests and rendering.
 export function coinLead(row: Row, i: number) {
@@ -80,6 +85,7 @@ export class Run {
   farthest = this.rows[this.rows.length - 1].z;
   pickupY = 0;
   landings = 0;
+  jumps = 0;
   distance = 0;
   speed = c.startSpeed;
   coins = 0;
@@ -96,6 +102,11 @@ export class Run {
   hit: Kind | null = null;
   queue: { action: Action; left: number }[] = [];
   input(action: Action) {
+    // A deliberate drop supersedes an earlier queued jump.
+    if (action === "slide" && this.air >= 0) {
+      for (let i = this.queue.length - 1; i >= 0; i--)
+        if (this.queue[i].action === "jump") this.queue.splice(i, 1);
+    }
     this.queue.push({ action, left: c.buffer });
   }
   act(action: Action) {
@@ -111,13 +122,13 @@ export class Run {
       if (this.air >= 0 || this.drop > 0) return false;
       this.slide = 0;
       this.air = 0;
+      this.jumps++;
     } else {
       if (this.air >= 0) {
         this.dropHeight = this.y;
         this.drop = c.drop;
         this.air = -1;
-      }
-      this.slide = c.slide;
+      } else if (this.drop === 0) this.slide = c.slide;
     }
     return true;
   }
@@ -145,6 +156,10 @@ export class Run {
     const airborne = this.y > 0;
     if (this.drop > 0) {
       this.drop = Math.max(0, this.drop - dt);
+      if (this.drop < 1e-9) {
+        this.drop = 0;
+        this.slide = c.slide;
+      }
       this.y = (this.dropHeight * this.drop) / c.drop;
     } else if (this.air >= 0) {
       this.air += dt;
@@ -157,13 +172,22 @@ export class Run {
         this.y = 0;
       }
     }
-    if (airborne && this.y === 0) this.landings++;
+    if (airborne && this.y === 0) {
+      this.landings++;
+      if (!this.slide) {
+        const jump = this.queue.findIndex((q) => q.action === "jump");
+        if (jump >= 0) {
+          this.queue.splice(jump, 1);
+          this.act("jump");
+        }
+      }
+    }
     for (let i = 0; i < this.rows.length; i++) {
       const row = this.rows[i],
         d = row.z - this.distance;
       if (d < -10) {
         this.farthest += spacing(this.next);
-        this.rows[i] = generate(this.next++, this.farthest);
+        recycle(row, this.next++, this.farthest);
         continue;
       }
       if (Math.abs(this.x - (row.trail - 1) * c.lane) < c.pickup) {
@@ -179,8 +203,9 @@ export class Run {
         }
       }
       if (this.shield > 0 || Math.abs(d) > c.hitDepth) continue;
-      row.blocks.forEach((k, l) => {
-        if (!k || Math.abs(this.x - (l - 1) * c.lane) > c.hitWidth) return;
+      for (let l = 0; l < row.blocks.length; l++) {
+        const k = row.blocks[l];
+        if (!k || Math.abs(this.x - (l - 1) * c.lane) > c.hitWidth) continue;
         if (
           k === "pillar" ||
           (k === "cart" || k === "barrel"
@@ -188,7 +213,7 @@ export class Run {
             : this.slide <= 0 || this.y > 0.1)
         )
           this.hit = k;
-      });
+      }
     }
   }
 }

@@ -28,6 +28,7 @@ function pool(gold: boolean) {
     items.length,
   );
   mesh.frustumCulled = false;
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
   const m = new T.Object3D();
   let cursor = 0;
   function fire(x: number, y: number) {
@@ -71,6 +72,21 @@ export function feedback() {
   const sparks = pool(true),
     dust = pool(false);
   let displayed = 0;
+  const pulses = new WeakMap<HTMLElement, Animation>();
+  const pulseFrames = [
+    { transform: "scale(1)" },
+    {
+      transform: "scale(1.09)",
+      color: "#fffbc4",
+      textShadow: "0 0 10px #ffb72a",
+    },
+    { transform: "scale(1)" },
+  ];
+  const coinFrames = [
+    pulseFrames[0],
+    { ...pulseFrames[1], transform: "scale(1.32)" },
+    pulseFrames[2],
+  ];
   function counters(
     score: number,
     picked: boolean,
@@ -91,19 +107,19 @@ export function feedback() {
     if (picked && !reduceMotion.matches) {
       for (const id of ["coins", "score"]) {
         const el = document.getElementById(id);
-        el?.getAnimations?.().forEach((a) => a.cancel());
-        el?.animate?.(
-          [
-            { transform: "scale(1)" },
-            {
-              transform: id === "score" ? "scale(1.09)" : "scale(1.32)",
-              color: "#fffbc4",
-              textShadow: "0 0 10px #ffb72a",
-            },
-            { transform: "scale(1)" },
-          ],
-          { duration: 1000 * c.counterTime, easing: "ease-out" },
-        );
+        if (!el || !el.animate) continue;
+        const pulse = pulses.get(el);
+        if (pulse) {
+          pulse.currentTime = 0;
+          pulse.play();
+        } else
+          pulses.set(
+            el,
+            el.animate(id === "score" ? pulseFrames : coinFrames, {
+              duration: 1000 * c.counterTime,
+              easing: "ease-out",
+            }),
+          );
       }
     }
     displayed = next;

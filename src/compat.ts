@@ -4,7 +4,8 @@ import * as T from "three";
 // course meshes, skinning, camera, input and simulation with the GPU renderer.
 export function softwareRenderer(canvas: HTMLCanvasElement) {
   const ctx = canvas.getContext("2d")!;
-  let longestSide = 450;
+  let longestSide = 450,
+    fastSamples = 0;
   let w = 0,
     h = 0,
     frame: ImageData,
@@ -178,6 +179,23 @@ export function softwareRenderer(canvas: HTMLCanvasElement) {
       triangle(a, b, c, rgb[i / 3]);
     }
   }
+  const combined = new T.Matrix4();
+  function visit(obj: T.Object3D) {
+    if (!(obj instanceof T.Mesh)) return;
+    if (obj instanceof T.InstancedMesh) {
+      if (!obj.count || !obj.geometry.attributes.color) return;
+      combined.multiplyMatrices(view, obj.matrixWorld);
+      for (let i = 0; i < obj.count; i++) {
+        obj.getMatrixAt(i, instance);
+        matrix.multiplyMatrices(combined, instance);
+        draw(obj);
+      }
+    } else {
+      if (obj.frustumCulled && !frustum.intersectsObject(obj)) return;
+      matrix.multiplyMatrices(view, obj.matrixWorld);
+      draw(obj);
+    }
+  }
   return {
     domElement: canvas,
     software: true,
@@ -186,7 +204,8 @@ export function softwareRenderer(canvas: HTMLCanvasElement) {
     // Lower only the 3D buffer, keeping touch coordinates and HUD at CSS size.
     // Use separate thresholds to avoid cycling between sizes on borderline devices.
     adaptFrameTime(seconds: number, width: number, height: number) {
-      const next = seconds > 0.033 ? 340 : seconds < 0.019 ? 450 : longestSide;
+      fastSamples = seconds < 0.0175 ? fastSamples + 1 : 0;
+      const next = seconds > 0.021 ? 340 : fastSamples >= 8 ? 450 : longestSide;
       if (next === longestSide) return;
       longestSide = next;
       this.setSize(width, height);
@@ -212,20 +231,7 @@ export function softwareRenderer(canvas: HTMLCanvasElement) {
       camera.updateMatrixWorld();
       view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       frustum.setFromProjectionMatrix(view);
-      scene.traverseVisible((obj) => {
-        if (!(obj instanceof T.Mesh)) return;
-        if (obj instanceof T.InstancedMesh) {
-          for (let i = 0; i < obj.count; i++) {
-            obj.getMatrixAt(i, instance);
-            matrix.multiplyMatrices(view, obj.matrixWorld).multiply(instance);
-            draw(obj);
-          }
-        } else {
-          if (obj.frustumCulled && !frustum.intersectsObject(obj)) return;
-          matrix.multiplyMatrices(view, obj.matrixWorld);
-          draw(obj);
-        }
-      });
+      scene.traverseVisible(visit);
       ctx.putImageData(frame, 0, 0);
     },
   };

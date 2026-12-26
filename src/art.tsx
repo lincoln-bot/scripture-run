@@ -62,9 +62,10 @@ export function useArt() {
 }
 
 export function usePair(runner: Runner) {
-  const folder = useThree((s) => "software" in s.gl)
-    ? "/models/compact/"
-    : "/models/";
+  const folder =
+    useThree((s) => "software" in s.gl) || /Android/i.test(navigator.userAgent)
+      ? "/models/compact/"
+      : "/models/";
   const [hero, chaser] = useGLTF([
     window.covenantModels?.[runner.name] ?? folder + runner.name + ".glb",
     window.covenantModels?.[runner.asset] ??
@@ -99,6 +100,17 @@ function actor(
   rig.traverse((m) => {
     if (m instanceof T.Mesh) {
       m.castShadow = true;
+      if (
+        /Android/i.test(navigator.userAgent) &&
+        m.material instanceof T.MeshStandardMaterial
+      ) {
+        m.material = new T.MeshLambertMaterial({
+          vertexColors: m.material.vertexColors,
+          color: m.material.color,
+          side: m.material.side,
+          map: m.material.map,
+        });
+      }
       m.frustumCulled = false;
     }
   });

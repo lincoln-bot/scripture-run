@@ -44,7 +44,37 @@ try {
   });
   await page.goto(process.env.URL || "http://localhost:3554/?safe=1");
   await page.locator(".start:enabled").tap({ timeout: 60000 });
-  await page.waitForSelector("main[data-phase=quiz]", { timeout: 120000 });
+  if (process.env.LONG) {
+    // Drive the predictable opening through the actual HUD and input listener.
+    await page.waitForSelector("main[data-phase=running]");
+    await page.evaluate(
+      () =>
+        new Promise((resolve, reject) => {
+          const actions = [
+            [18, "ArrowUp"],
+            [35, "ArrowDown"],
+            [47, "ArrowLeft"],
+            [72, "ArrowUp"],
+            [89, "ArrowDown"],
+          ];
+          function drive() {
+            const distance = Number(
+              document.getElementById("distance")?.textContent,
+            );
+            if (document.querySelector("main").dataset.phase !== "running")
+              return reject(Error("Hit obstacle at " + distance));
+            if (distance >= 100) return resolve();
+            if (actions.length && distance >= actions[0][0]) {
+              const [, code] = actions.shift();
+              window.dispatchEvent(new KeyboardEvent("keydown", { code }));
+            }
+            requestAnimationFrame(drive);
+          }
+          drive();
+        }),
+    );
+  } else
+    await page.waitForSelector("main[data-phase=quiz]", { timeout: 120000 });
   console.log(
     await page.evaluate(() => {
       const data = framesLog.slice(1).sort((a, b) => a[0] - b[0]);
