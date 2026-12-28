@@ -57,6 +57,10 @@ try {
     "android.html",
     "manifest.webmanifest",
     "audio/music.mp3",
+    "audio/playlist/playlist.json",
+    "audio/playlist/track1.mp3",
+    "audio/playlist/track2.mp3",
+    "audio/playlist/track3.mp3",
     "icon-192.png",
     "icon-maskable-512.png",
     "models/David.glb",
@@ -91,7 +95,7 @@ try {
     assert.ok(r.fromServiceWorker(), path);
     await tab.waitForSelector(".start:enabled");
     const range = await tab.evaluate(async () => {
-      const res = await fetch("/audio/music.mp3", {
+      const res = await fetch("/audio/playlist/track2.mp3", {
         headers: { Range: "bytes=12-45" },
       });
       return [res.status, (await res.arrayBuffer()).byteLength];

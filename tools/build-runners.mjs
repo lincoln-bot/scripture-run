@@ -12,11 +12,33 @@ const { sin, cos, PI } = Math,
 const compact = process.argv.includes("--compact");
 const folder = compact ? "public/models/compact/" : "public/models/";
 fs.mkdirSync(folder, { recursive: true });
-for (const name of ["David", "Samson", "Daniel", "Jonah", "Goliath"]) {
+for (const name of [
+  "David",
+  "Samson",
+  "Daniel",
+  "Jonah",
+  "Goliath",
+  "Moses",
+  "Elijah",
+  "Esther",
+  "Paul",
+  "Royal",
+  "Palace",
+  "Centurion",
+]) {
+  const moses = name === "Moses",
+    esther = name === "Esther",
+    elijah = name === "Elijah",
+    paul = name === "Paul",
+    royal = name === "Royal",
+    palace = name === "Palace",
+    roman = name === "Centurion",
+    guard = royal || palace || roman;
+  if (guard && !compact) continue;
   const boy = name === "David",
     strong = name === "Samson",
-    court = name === "Daniel",
-    giant = name === "Goliath",
+    court = name === "Daniel" || moses || esther || paul,
+    giant = name === "Goliath" || guard,
     sea = name === "Jonah";
   const skin = strong
       ? "#ae6035"
@@ -25,18 +47,50 @@ for (const name of ["David", "Samson", "Daniel", "Jonah", "Goliath"]) {
         : giant
           ? "#934325"
           : "#c87842",
-    hair = court ? "#80533a" : strong ? "#381e18" : "#41251d",
-    cloth = boy
-      ? "#308977"
-      : court
-        ? "#b98956"
-        : strong
-          ? "#92505a"
-          : sea
-            ? "#1f787b"
-            : "#294160",
+    hair = moses
+      ? "#e6dfd2"
+      : paul
+        ? "#554742"
+        : elijah
+          ? "#552217"
+          : esther
+            ? "#261523"
+            : court
+              ? "#80533a"
+              : strong
+                ? "#381e18"
+                : "#41251d",
+    cloth = moses
+      ? "#eddec4"
+      : esther
+        ? "#d34474"
+        : elijah
+          ? "#ac3911"
+          : paul
+            ? "#efe5c2"
+            : roman
+              ? "#b21a19"
+              : palace
+                ? "#6b268c"
+                : royal
+                  ? "#883525"
+                  : boy
+                    ? "#308977"
+                    : court
+                      ? "#b98956"
+                      : strong
+                        ? "#92505a"
+                        : sea
+                          ? "#1f787b"
+                          : "#294160",
     trim = boy ? "#9acb94" : strong ? "#d19975" : "#f7be60",
-    coat = "#405888",
+    coat = moses
+      ? "#9b3124"
+      : esther
+        ? "#712080"
+        : paul
+          ? "#174b80"
+          : "#405888",
     leather = "#65331d",
     gold = "#edaa43",
     ink = "#28151b",
@@ -108,7 +162,17 @@ for (const name of ["David", "Samson", "Daniel", "Jonah", "Goliath"]) {
       n,
     );
   }
-  const vest = strong ? skin : giant ? "#a06132" : cloth;
+  const vest = palace
+    ? "#842ba8"
+    : royal
+      ? "#984629"
+      : roman
+        ? "#606473"
+        : strong
+          ? skin
+          : giant
+            ? "#a06132"
+            : cloth;
   skinPart(
     spine,
     vest,
@@ -396,14 +460,20 @@ for (const name of ["David", "Samson", "Daniel", "Jonah", "Goliath"]) {
     [0, 1.639, -0.16, 0.013],
   ]);
   stripe(head, "#833831", 0, -0.161, 1.551, 0.042, 0.007, 0.009);
-  if (!boy) {
+  if (!boy && !esther) {
     skinPart(
       head,
       hair,
       0,
       -0.02,
       [
-        [court ? 1.474 : 1.405, 0.043, 0.055, 0, -0.098],
+        [
+          moses ? 1.24 : elijah ? 1.315 : court ? 1.474 : 1.405,
+          0.043,
+          0.055,
+          0,
+          -0.098,
+        ],
         [1.508, 0.122, 0.131, 0, -0.039],
         [1.55, 0.151, 0.151, 0, -0.012],
         [1.581, 0.157, 0.148],
@@ -434,13 +504,20 @@ for (const name of ["David", "Samson", "Daniel", "Jonah", "Goliath"]) {
       z = sin(a),
       back = z > -0.43,
       r = 0.047 + 0.011 * sin(i * 7);
-    const long = strong && back,
+    const long = (strong || esther || elijah) && back,
       end = long
         ? 1.08 + 0.14 * sin(4 * i)
         : back
           ? 1.552 + 0.042 * sin(7 * i)
           : 1.717 + 0.021 * sin(4 * i);
-    const col = i % 3 ? hair : strong ? "#542e1f" : "#633b26";
+    const col =
+      moses || paul || esther
+        ? hair
+        : i % 3
+          ? hair
+          : strong
+            ? "#542e1f"
+            : "#633b26";
     const pts = [
       [x * 0.186, end, back ? 0.058 + z * 0.15 : z * 0.17, 0.009],
       [
@@ -476,7 +553,7 @@ for (const name of ["David", "Samson", "Daniel", "Jonah", "Goliath"]) {
       28,
     );
     if (giant)
-      strand(head, "#b52922", [
+      strand(head, palace ? "#ac52e1" : royal ? "#ffa524" : "#b52922", [
         [0, 1.74, 0, 0.05, 0.21],
         [0, 1.98, 0.035, 0.042, 0.198],
         [0, 2.061, 0.094, 0.018, 0.126],
@@ -488,6 +565,145 @@ for (const name of ["David", "Samson", "Daniel", "Jonah", "Goliath"]) {
           [s * 0.092, 1.55, 0.252, 0.041, 0.014],
           [s * 0.013, 1.721, 0.216, 0.035, 0.027],
         ]);
+  }
+
+  if (esther) {
+    // Circlet with pointed gold leaves and inset turquoise stones.
+    stripe(head, gold, 0, 0.012, 1.702, 0.228, 0.226, 0.058, 24);
+    for (let i = 0; i < 10; i++) {
+      const a = (i * tau) / 10,
+        x = 0.215 * sin(a),
+        z = 0.012 - 0.216 * cos(a);
+      strand(head, "#ffda61", [
+        [x, 1.728, z, 0.066],
+        [x, 1.787, z, 0.04],
+        [x, 1.86 + 0.04 * cos(2 * a), z, 0.002],
+      ]);
+      stripe(
+        head,
+        "#20c9b2",
+        x * 1.17,
+        z * 1.17,
+        1.742,
+        0.021,
+        0.021,
+        0.041,
+        6,
+      );
+    }
+    for (const side of [-1, 1])
+      stripe(head, gold, 0.19 * side, -0.024, 1.492, 0.018, 0.018, 0.074);
+  }
+  if (moses || paul || elijah) {
+    const sash = moses ? "#f7be54" : paul ? "#a6dded" : "#edab47";
+    for (const side of [-1, 1]) {
+      strand(spine, sash, [
+        [side * 0.114, 0.97, 0.158, 0.024, 0.014],
+        [side * 0.136, 1.26, 0.167, 0.032, 0.023],
+        [side * 0.165, 1.41, 0.105, 0.05, 0.035],
+        [side * 0.095, 1.476, 0.051, 0.051, 0.033],
+      ]);
+    }
+    if (moses)
+      strand(spine, leather, [
+        [0.24, 0.95, 0.14, 0.022],
+        [0.243, 1.67, 0.216, 0.026],
+        [0.28, 1.795, 0.223, 0.031],
+        [0.355, 1.829, 0.226, 0.036],
+        [0.405, 1.756, 0.225, 0.023],
+      ]);
+    if (paul) {
+      // Bound parchment scroll across his back.
+      for (const side of [-1, 1])
+        stripe(
+          spine,
+          "#fce8bb",
+          0.087 * side,
+          0.187,
+          1.008,
+          0.057,
+          0.056,
+          0.33,
+          10,
+        );
+      stripe(spine, leather, 0, 0.183, 1.108, 0.155, 0.067, 0.06);
+    }
+    if (elijah) {
+      stripe(head, "#f2a337", 0, 0.008, 1.691, 0.222, 0.216, 0.043);
+      skinPart(
+        spine,
+        "#8b4823",
+        0,
+        0.095,
+        [
+          [1.16, 0.226, 0.085],
+          [1.375, 0.29, 0.117],
+          [1.464, 0.149, 0.067],
+        ],
+        18,
+        0.13,
+      );
+    }
+  }
+  if (giant) {
+    // Segmented armor and helmet. Keep the spear braced against the torso.
+    const metal = roman ? "#949aa8" : palace ? "#cb8a31" : "#9c6134";
+    skinPart(head, metal, 0, 0.01, [
+      [1.73, 0.23, 0.226],
+      [1.805, 0.222, 0.214],
+      [1.89, 0.17, 0.164],
+      [1.935, 0.035, 0.033],
+    ]);
+    for (const side of [-1, 1])
+      skinPart(spine, metal, 0.244 * side, 0, [
+        [1.278, 0.122, 0.138],
+        [1.306, 0.128, 0.14],
+        [1.421, 0.111, 0.115],
+        [1.471, 0.055, 0.065],
+      ]);
+    for (let i = 0; i < 3; i++)
+      stripe(
+        spine,
+        gold,
+        0,
+        0,
+        1.058 + i * 0.078,
+        0.224 + i * 0.009,
+        0.156 + i * 0.007,
+        0.024,
+      );
+    if (!roman) {
+      strand(spine, leather, [
+        [0.43, 0.24, 0.31, 0.02],
+        [0.401, 1.18, 0, 0.025],
+        [0.382, 2.14, -0.34, 0.023],
+      ]);
+      strand(spine, "#ffdf86", [
+        [0.382, 2.14, -0.34, 0.025],
+        [0.38, 2.23, -0.369, 0.07, 0.038],
+        [0.378, 2.44, -0.44, 0.002],
+      ]);
+    } else {
+      skinPart(
+        spine,
+        (a, j) => (j === 0 || j === 3 ? gold : "#a51c1b"),
+        -0.365,
+        0.055,
+        [
+          [0.475, 0.164, 0.09],
+          [0.526, 0.21, 0.11],
+          [1.224, 0.21, 0.11],
+          [1.28, 0.165, 0.09],
+        ],
+        12,
+      );
+      stripe(spine, gold, -0.365, 0.163, 0.51, 0.027, 0.017, 0.738);
+      strand(spine, gold, [
+        [-0.365, 0.774, 0.165, 0.04],
+        [-0.365, 0.898, 0.166, 0.12],
+        [-0.365, 1.018, 0.165, 0.04],
+      ]);
+    }
   }
   const geo = new T.BufferGeometry();
   for (const [label, a, k] of [
@@ -519,7 +735,14 @@ for (const name of ["David", "Samson", "Daniel", "Jonah", "Goliath"]) {
       positions = [],
       tracks = [],
       rot = bones.map(() => []);
-    const samples = key === "run" ? 64 : 20;
+    const samples =
+      compact && (esther || guard)
+        ? key === "run"
+          ? 40
+          : 16
+        : key === "run"
+          ? 64
+          : 20;
     for (let i = 0; i <= samples; i++) {
       const t = i / samples,
         p = t * tau,
@@ -656,6 +879,9 @@ for (const name of ["David", "Samson", "Daniel", "Jonah", "Goliath"]) {
     binary: true,
     animations: clips,
   });
-  fs.writeFileSync(folder + name + ".glb", Buffer.from(data));
+  fs.writeFileSync(
+    (guard ? "public/art/" : folder) + name + ".glb",
+    Buffer.from(data),
+  );
   console.log(name, F.length / 3, data.byteLength);
 }

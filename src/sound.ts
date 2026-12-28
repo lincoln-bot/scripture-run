@@ -1,3 +1,4 @@
+import { Playlist } from "./utils/soundManager";
 import type { Phase } from "./session";
 declare const __OVERRIDES__: string[];
 const lines = ["Lord, help me!", "Jesus!"];
@@ -18,13 +19,11 @@ class AudioEngine {
   muted = setting("mute");
   short = setting("short");
   private ctx?: AudioContext;
-  private stream?: HTMLAudioElement;
+  private playlist?: Playlist;
+  private toastTimer?: number;
   private master?: GainNode;
   private music?: GainNode;
   private playing = true;
-  private offset = 0;
-  private startedAt = 0;
-  private loop?: AudioBufferSourceNode;
   private voice?: AudioBufferSourceNode;
   private clips = new Map<string, AudioBuffer>();
   private async load(file: string) {
@@ -50,62 +49,26 @@ class AudioEngine {
       this.music = ctx.createGain();
       this.music.connect(this.master);
       this.music.gain.value = 0.34;
-      for (const file of __OVERRIDES__)
-        if (file !== "music.mp3") void this.load(file);
-      if (/Android/i.test(navigator.userAgent)) {
-        // Stream long tracks instead of retaining a full stereo PCM buffer.
-        const player = (this.stream = new Audio(
-          __OVERRIDES__.includes("music.mp3")
-            ? "/audio/music.mp3"
-            : "/audio/gospel.mp3",
-        ));
-        player.loop = true;
-        ctx.createMediaElementSource(player).connect(this.music);
-        player.addEventListener(
-          "error",
-          () => {
-            if (this.stream === player) {
-              this.stream = undefined;
-              void this.loadMusic();
-            }
-          },
-          { once: true },
-        );
-        this.sync();
-      } else void this.loadMusic();
+      for (const file of __OVERRIDES__) void this.load(file);
+      this.playlist = new Playlist(ctx, this.music, (title) => {
+        const toast = document.getElementById("song-toast");
+        if (!toast) return;
+        toast.textContent = "♫ " + title;
+        toast.hidden = false;
+        for (const animation of toast.getAnimations?.() ?? [])
+          animation.currentTime = 0;
+        window.clearTimeout(this.toastTimer);
+        this.toastTimer = window.setTimeout(() => (toast.hidden = true), 3000);
+      });
     }
-    if (this.stream?.paused) this.sync();
     if (this.ctx.state === "suspended") void this.ctx.resume().catch(() => {});
-  }
-  private async loadMusic() {
-    if (__OVERRIDES__.includes("music.mp3")) await this.load("music.mp3");
-    if (!this.clips.has("music.mp3")) await this.load("gospel.mp3");
     this.sync();
   }
+  nextTrack() {
+    this.playlist?.next();
+  }
   private sync() {
-    if (this.stream) {
-      if (!this.playing || this.muted || document.hidden) this.stream.pause();
-      else if (this.stream.paused) void this.stream.play().catch(() => {});
-      return;
-    }
-    const ctx = this.ctx,
-      buffer = this.clips.get("music.mp3") ?? this.clips.get("gospel.mp3");
-    if (!ctx || !buffer) return;
-    if (!this.playing || this.muted || document.hidden) {
-      if (!this.loop) return;
-      this.offset =
-        (this.offset + ctx.currentTime - this.startedAt) % buffer.duration;
-      this.loop.stop();
-      this.loop.disconnect();
-      this.loop = undefined;
-    } else if (!this.loop) {
-      const source = (this.loop = ctx.createBufferSource());
-      source.buffer = buffer;
-      source.loop = true;
-      source.connect(this.music!);
-      this.startedAt = ctx.currentTime;
-      source.start(this.startedAt, this.offset);
-    }
+    this.playlist?.sync(this.playing && !this.muted && !document.hidden);
   }
   visibilityChanged() {
     this.sync();
@@ -117,7 +80,7 @@ class AudioEngine {
     if (paused || phase === "menu") this.silenceVoice();
     if (this.ctx && this.music)
       this.music.gain.setTargetAtTime(
-        phase === "running" || phase === "menu" ? 0.34 : 0.075,
+        phase === "quiz" || phase === "stumbling" ? 0.34 * 0.2 : 0.34,
         this.ctx.currentTime,
         0.09,
       );

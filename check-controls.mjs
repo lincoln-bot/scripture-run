@@ -27,7 +27,7 @@ try {
   await p.getByRole("heading", { name: "David" }).waitFor();
   await p.keyboard.press("ArrowLeft");
 
-  await p.getByRole("heading", { name: "Jonah" }).waitFor();
+  await p.getByRole("heading", { name: "Paul" }).waitFor();
   assert.ok(await p.locator(".selectRunner").isDisabled());
   await p.waitForTimeout(1500);
   await p.screenshot({ path: "playtest-wide.png" });

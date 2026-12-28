@@ -8,9 +8,10 @@ globalThis.FileReader = class {
   }
 };
 const tau = Math.PI * 2;
-for (const name of ["Lions", "Chariot", "Wave"]) {
+for (const name of ["Lions", "Chariot", "Wave", "Pharaoh"]) {
   const sea = name === "Wave",
-    horse = name === "Chariot";
+    egypt = name === "Pharaoh",
+    carriage = egypt || name === "Chariot";
   const bones = [],
     P = [],
     C = [],
@@ -61,14 +62,15 @@ for (const name of ["Lions", "Chariot", "Wave"]) {
     }
   }
   const gold = "#ffb22e",
-    wood = "#812d1d",
-    dark = "#321523",
-    fur = horse ? "#ae4b27" : "#eba33c",
-    mane = horse ? "#2c1a23" : "#9b3518";
+    wood = egypt ? "#e49e21" : "#812d1d";
+  const dark = "#321523";
   if (!sea) {
     for (const sign of [-1, 1]) {
-      const x = sign * (horse ? 0.57 : 0.83),
-        z = horse ? -0.68 : sign * 0.16;
+      const horse = egypt || (carriage && sign === 1),
+        fur = horse ? "#ae4b27" : "#eba33c",
+        mane = horse ? "#2c1a23" : "#9b3518";
+      const x = sign * (carriage ? 0.62 : 0.83),
+        z = carriage ? -0.68 : sign * 0.16;
       const head = joint("Head" + bones.length, x, 1.5, z - 0.42, "head", sign);
       loft(0, fur, "z", [
         [x, 1.31, z - 0.86, 0, 0],
@@ -191,7 +193,7 @@ for (const name of ["Lions", "Chariot", "Wave"]) {
         );
       }
     }
-    if (horse) {
+    if (carriage) {
       for (const s of [-1, 1]) {
         const x = s * 1.09;
         loft(0, wood, "z", [
@@ -229,7 +231,7 @@ for (const name of ["Lions", "Chariot", "Wave"]) {
       }
       loft(
         0,
-        "#b63221",
+        egypt ? "#ffc94b" : "#b63221",
         "y",
         [
           [0, 0.63, 1.08, 0.63, 1],
@@ -239,26 +241,79 @@ for (const name of ["Lions", "Chariot", "Wave"]) {
         ],
         8,
       );
-      for (const s of [-1, 1])
-        loft(0, wood, "y", [
-          [s * 0.86, 1.5, 1, 0.04, 0.04],
-          [s * 0.86, 2.84, 1, 0.04, 0.04],
-          [s * 0.86, 2.98, 1, 0, 0, gold],
-        ]);
-      loft(
-        0,
-        "#ae281d",
-        "y",
-        [
-          [0, 2.32, 1, 0.58, 1.15],
-          [0, 2.4, 1, 0.62, 1.18, gold],
-          [0, 2.69, 1, 0.32, 0.72],
-          [0, 2.84, 1, 0.015, 0.015, gold],
-        ],
-        8,
-      );
+      if (egypt) {
+        for (const s of [-1, 1]) {
+          const x = 0.32 * s;
+          loft(0, "#104970", "y", [
+            [x, 1.43, 1, 0.22, 0.22],
+            [x, 2.07, 1, 0.25, 0.28],
+            [x, 2.23, 1, 0.17, 0.13, gold],
+          ]);
+          loft(0, "#934222", "y", [
+            [x, 2.2, 1, 0.145, 0.14],
+            [x, 2.46, 1, 0.195, 0.185],
+            [x, 2.58, 1, 0.134, 0.14],
+          ]);
+          loft(0, gold, "y", [
+            [x, 2.43, 1, 0.23, 0.22],
+            [x, 2.55, 1, 0.24, 0.23],
+            [x, 2.72, 1, 0.163, 0.159, "#135389"],
+            [x, 2.84, 1, 0, 0, gold],
+          ]);
+          loft(0, wood, "y", [
+            [s * 0.715, 1.03, 1, 0.035, 0.035],
+            [s * 0.715, 3.1, 0.93, 0.034, 0.034],
+            [s * 0.715, 3.21, 0.92, 0.096, 0.095],
+            [s * 0.715, 3.5, 0.91, 0, 0, "#fff0ac"],
+          ]);
+        }
+      } else {
+        for (const s of [-1, 1])
+          loft(0, wood, "y", [
+            [s * 0.86, 1.5, 1, 0.04, 0.04],
+            [s * 0.86, 2.84, 1, 0.04, 0.04],
+            [s * 0.86, 2.98, 1, 0, 0, gold],
+          ]);
+        loft(
+          0,
+          "#ae281d",
+          "y",
+          [
+            [0, 2.32, 1, 0.58, 1.15],
+            [0, 2.4, 1, 0.62, 1.18, gold],
+            [0, 2.69, 1, 0.32, 0.72],
+            [0, 2.84, 1, 0.015, 0.015, gold],
+          ],
+          8,
+        );
+      }
     }
   } else {
+    // A ridged sea serpent breaching the curling wave.
+    const crest = joint("Leviathan", 0, 2, 0, "wave");
+    loft(crest, "#106579", "y", [
+      [0, 1, 0, 0.45, 0.39],
+      [0, 2.46, 0.08, 0.58, 0.45],
+      [0, 2.93, -0.17, 0.42, 0.47],
+      [0, 3.06, -0.22, 0.068, 0.11],
+    ]);
+    loft(crest, "#117a87", "z", [
+      [0, 2.62, -1.21, 0.19, 0.18],
+      [0, 2.67, -0.86, 0.31, 0.21],
+      [0, 2.76, -0.33, 0.52, 0.32],
+      [0, 2.8, 0.11, 0.15, 0.18],
+    ]);
+    for (const s of [-1, 1]) {
+      loft(crest, "#fcba4b", "y", [
+        [s * 0.34, 2.86, -0.16, 0.13, 0.16],
+        [s * 0.46, 3.13, 0, 0.111, 0.12],
+        [s * 0.59, 3.32, 0.19, 0, 0],
+      ]);
+      loft(crest, "#ffe275", "y", [
+        [s * 0.39, 2.74, -0.61, 0.084, 0.086],
+        [s * 0.39, 2.86, -0.61, 0.086, 0.09],
+      ]);
+    }
     for (let j = 0; j < 24; j++) {
       const x = (j - 12) * 0.245,
         h = 2.28 + 0.21 * Math.cos(x * 3) + 0.13 * Math.sin(x * 7);

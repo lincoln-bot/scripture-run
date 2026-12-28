@@ -1,4 +1,4 @@
-import { chromium } from "playwright-core";
+import { chromium, devices } from "playwright-core";
 import assert from "node:assert/strict";
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium",
@@ -6,57 +6,69 @@ const browser = await chromium.launch({
 });
 try {
   const p = await browser.newPage({
-    hasTouch: true,
-    viewport: { width: 390, height: 844 },
+    ...devices["Pixel 5"],
+    deviceScaleFactor: 1,
   });
+  const errors = [];
+  p.on("pageerror", (e) => errors.push(e.message));
   await p.addInitScript(() => {
-    localStorage.setItem("covenant.low", "1");
-    window.events = [];
-    const proto = AudioBufferSourceNode.prototype;
-    const start = proto.start,
-      stop = proto.stop,
-      connect = proto.connect;
-    proto.connect = function (...args) {
-      if (this.loop) window.bus = args[0];
-      return connect.apply(this, args);
-    };
-    proto.start = function (...args) {
-      if (this.loop)
-        events.push([
-          "loop",
-          this.buffer.duration,
-          args[1],
-          this.context.state,
-        ]);
-      return start.apply(this, args);
-    };
-    proto.stop = function (...args) {
-      if (this.loop) events.push(["stop"]);
-      return stop.apply(this, args);
+    window.channels = [];
+    const source = AudioContext.prototype.createMediaElementSource;
+    AudioContext.prototype.createMediaElementSource = function (audio) {
+      const node = source.call(this, audio);
+      channels.push(audio);
+      const connect = node.connect;
+      node.connect = function (gain) {
+        audio.level = gain.gain;
+        const link = gain.connect;
+        gain.connect = function (bus) {
+          window.volume = bus.gain;
+          return link.call(this, bus);
+        };
+        return connect.call(this, gain);
+      };
+      return node;
     };
   });
-  await p.goto(process.env.URL || "http://localhost:3000");
+  await p.goto(process.env.URL || "http://localhost:3554/?safe=1");
+  await p.waitForSelector(".start:enabled");
+  assert.equal(await p.evaluate(() => channels.length), 0);
   const tap = (name) => p.getByRole("button", { name, exact: true }).tap();
-  await p.locator(".start").waitFor();
-  assert.equal(await p.evaluate(() => events.length), 0);
   await p.touchscreen.tap(150, 135);
-  await p.waitForFunction(() => window.bus?.context.state === "running");
-  await tap("Mute");
-  await tap("Unmute");
-  await p.locator(".start").click();
-  await p.waitForSelector("main[data-phase=running]");
-  await p.keyboard.press("p");
+  await p.waitForFunction(() => channels.some((a) => a.currentTime > 0.2));
+  await p.waitForSelector("#song-toast:not([hidden])");
+  const now = () => p.evaluate(() => channels.find((a) => !a.paused)?.src);
+  const heard = [await now()];
+  for (let i = 0; i < 3; i++) {
+    await tap("Next Track");
+    await p.waitForFunction(() =>
+      channels.every(
+        (a) => !a.paused && a.level.value > 0.08 && a.level.value < 0.92,
+      ),
+    );
+    if (i === 0) {
+      await tap("Mute");
+      await p.waitForFunction(() => channels.every((a) => a.paused));
+      await tap("Unmute");
+    }
+    await p.waitForFunction(
+      () =>
+        channels.filter((a) => !a.paused).length === 1 &&
+        channels.some((a) => !a.paused && a.level.value > 0.99),
+    );
+    heard.push(await now());
+  }
+  console.log(heard);
+  assert.equal(new Set(heard).size, 4);
+  await p.locator(".start").tap();
+  await tap("Pause");
+  await p.waitForFunction(() => channels.every((a) => a.paused));
+  await tap("Next Track");
   await p.getByText("Resume", { exact: true }).tap();
   await p.waitForSelector("main[data-phase=quiz]", { timeout: 60000 });
-  await p.waitForFunction(() => bus.gain.value < 0.09);
-  const log = await p.evaluate(() => events);
-  console.log(log);
-  assert.deepEqual(
-    log.map((e) => e[0]),
-    ["loop", "stop", "loop", "stop", "loop"],
-  );
-  assert.ok(log[0][1] > 175 && log[0][1] < 176);
-  assert.ok(log[2][2] > 0 && log[4][2] > log[2][2]);
+  await p.waitForFunction(() => Math.abs(volume.value - 0.068) < 0.003);
+  assert.deepEqual(errors, []);
+  console.log("Shuffle, fades, mute, pause, skip and quiz gain passed");
 } finally {
   await browser.close();
 }

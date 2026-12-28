@@ -2,6 +2,7 @@ import { useMemo, useEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useGLTF, useTexture } from "@react-three/drei";
 import * as T from "three";
+import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 import { config } from "./config";
 import type { Runner } from "./roster";
@@ -74,19 +75,81 @@ export function usePair(runner: Runner) {
   return useMemo(
     () => ({
       hero: actor(hero, 1),
-      giant: actor(
-        chaser,
-        runner.asset === "Goliath"
-          ? 1.15
-          : runner.asset === "Wave"
-            ? 0.58
-            : runner.asset === "Chariot"
-              ? 0.61
-              : 0.67,
-      ),
+      giant: pursuitGroup(chaser, runner.asset),
     }),
     [hero, chaser, runner],
   );
+}
+// One GLB per pursuit. The second rig shares geometry and has an independent skeleton.
+function pursuitGroup(
+  model: Parameters<typeof actor>[0],
+  asset: Runner["asset"],
+) {
+  if (
+    asset === "Goliath" ||
+    asset === "Wave" ||
+    asset === "Chariot" ||
+    asset === "Lions"
+  )
+    return actor(
+      model,
+      { Goliath: 1.15, Wave: 0.58, Chariot: 0.61, Lions: 0.67 }[asset],
+    );
+  const body = new T.Group(),
+    carts = asset === "Pharaoh";
+  const second = clone(model.scene) as T.Group;
+  const left = actor(model, carts ? 0.47 : 0.94);
+  const right = actor(
+    { scene: second, animations: model.animations },
+    carts ? 0.47 : 0.94,
+  );
+  left.body.position.set(carts ? -0.64 : -0.49, 0, 0);
+  right.body.position.set(carts ? 0.64 : 0.49, 0, carts ? 0.66 : 0.34);
+  body.add(left.body, right.body);
+  const fire =
+    asset === "Royal"
+      ? new T.InstancedMesh(
+          new T.OctahedronGeometry(),
+          new T.MeshBasicMaterial({
+            color: 0xff8122,
+            transparent: true,
+            opacity: 0.72,
+          }),
+          24,
+        )
+      : null;
+  if (fire) {
+    fire.frustumCulled = false;
+    body.add(fire);
+  }
+  const spark = new T.Object3D();
+  let time = 0;
+  function animate(
+    name: Motion,
+    dt: number,
+    speed: number,
+    distance?: number,
+    poseTime?: number,
+  ) {
+    left.animate(name, dt, speed, distance, poseTime);
+    right.animate(name, dt, speed * 0.965, distance, poseTime);
+    if (!fire) return;
+    time += dt;
+    for (let i = 0; i < 24; i++) {
+      const t = (time * 1.5 + i * 0.379) % 1;
+      spark.position.set(
+        (i % 2 ? 0.49 : -0.49) + Math.sin(i * 7.3) * 0.31,
+        0.12 + t * 0.82,
+        0.18 + t * 0.94 + (i % 2) * 0.34,
+      );
+      spark.scale.set(0.043, 0.125, 0.04).multiplyScalar(1 - t);
+      spark.rotation.x = 0.42;
+      spark.updateMatrix();
+      fire.setMatrixAt(i, spark.matrix);
+    }
+    fire.instanceMatrix.needsUpdate = true;
+  }
+  return { body, animate };
 }
 type Motion = "idle" | "run" | "slide" | "jump" | "caught" | "stumble" | "land";
 function actor(

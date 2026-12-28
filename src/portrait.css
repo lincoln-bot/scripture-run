@@ -148,7 +148,16 @@ main[data-phase] {
     width: min(92%, 440px);
     margin: 0 auto 1.5dvh;
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    position: relative;
+    pointer-events: auto;
+    overflow-x: auto;
+    touch-action: pan-x;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    padding: 4px;
+    grid-auto-flow: column;
+    grid-auto-columns: calc(24% - 7px);
     gap: clamp(5px, 2vw, 12px);
   }
   .runner-cards button {
@@ -311,4 +320,83 @@ main[data-phase] {
   80% {
     transform: translateX(5px);
   }
+}
+
+.runner-cards button {
+  scroll-snap-align: center;
+}
+.roster-index {
+  font-size: 14px;
+  letter-spacing: 0.14em;
+  color: #ffcf80;
+  margin-top: 4px;
+}
+.gallery .pursuit {
+  font-size: clamp(15px, 4.4vw, 22px);
+  letter-spacing: 0.025em;
+  line-height: 1.12;
+  padding: 0 8px;
+}
+.song-toast {
+  position: absolute;
+  pointer-events: none;
+  z-index: 5;
+  top: calc(env(safe-area-inset-top) + 70px);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 92vw;
+  width: max-content;
+  padding: 8px 16px;
+  border: 1px solid #daac63;
+  border-radius: 18px;
+  background: #241122ef;
+  color: #ffdfa4;
+  font-size: 16px;
+  text-align: center;
+}
+.song-toast:not([hidden]) {
+  animation: song-notice 3s both;
+}
+@keyframes song-notice {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  10%,
+  85% {
+    opacity: 1;
+  }
+}
+@media (max-width: 360px) {
+  header:has(.track-skip) .stat {
+    padding: 0 5px;
+    font-size: 14px;
+  }
+}
+@media (max-height: 600px) {
+  .roster-index {
+    display: none;
+  }
+}
+
+/* Reserve the title and runner's face when the first tap starts music. */
+main[data-phase="menu"] .song-toast,
+main[data-paused="true"] .song-toast {
+  top: auto;
+  bottom: calc(var(--safe-bottom) + 8px);
+}
+.studio ~ .song-toast {
+  font-size: 14px;
+  padding: 5px 12px;
+}
+@media (orientation: portrait) {
+  main[data-phase="menu"] .studio ~ .song-toast {
+    bottom: auto;
+    top: max(calc(var(--safe-top) + 148px), 25dvh);
+    line-height: 1.15;
+  }
+}
+main[data-phase="quiz"][data-paused="false"] .song-toast,
+main[data-phase="gameOver"] .song-toast {
+  display: none;
 }

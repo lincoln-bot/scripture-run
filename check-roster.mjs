@@ -36,10 +36,10 @@ await p.addInitScript(() => {
     return tone.apply(this, args);
   };
 
-  const proto = AudioBufferSourceNode.prototype,
-    start = proto.start;
-  proto.start = function (...args) {
-    window.sounds.push(this.buffer.duration);
+  const proto = HTMLMediaElement.prototype,
+    start = proto.play;
+  proto.play = function (...args) {
+    window.sounds.push(this.src);
     return start.apply(this, args);
   };
 });
@@ -86,7 +86,7 @@ try {
     );
     await shot(name + "-chase");
     console.log("sounds", await p.evaluate(() => window.sounds));
-    assert.ok(await p.evaluate(() => window.sounds.some((s) => s >= 30)));
+    assert.ok(await p.evaluate(() => window.sounds.some((s) => s.includes("mp3"))));
     if (name === "Samson") {
       await p.waitForSelector("main[data-phase=quiz]", { timeout: 60000 });
       console.log(

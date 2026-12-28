@@ -6,9 +6,9 @@ const b = await chromium.launch({
   args: ["--no-sandbox", "--enable-unsafe-swiftshader"],
 });
 try {
-  for (const name of (process.env.RUNNERS || "David Samson Daniel Jonah").split(
-    " ",
-  )) {
+  for (const name of (
+    process.env.RUNNERS || "David Samson Daniel Jonah Moses Elijah Esther Paul"
+  ).split(" ")) {
     const p = await b.newPage({ viewport: { width: 270, height: 460 } });
     p.on("pageerror", (e) => console.error(e.message));
     await p.addInitScript((name) => {

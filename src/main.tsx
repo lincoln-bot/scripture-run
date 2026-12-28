@@ -512,7 +512,7 @@ function Course({
     }
     if (giant.body.visible) {
       const humanoid = runner.asset === "Goliath",
-        horse = runner.asset === "Chariot",
+        horse = runner.asset === "Chariot" || runner.asset === "Pharaoh",
         wave = runner.asset === "Wave";
       const catchTime = phase === "caught" ? 1 - remaining / c.caught : 0;
       const grab = T.MathUtils.smootherstep(catchTime, 0.25, 0.76);
@@ -741,6 +741,7 @@ function App() {
     <main
       ref={surface}
       data-phase={phase}
+      data-paused={paused}
       className="fixed inset-0 overflow-hidden select-none"
     >
       <div className={preview ? "studio" : "sky"} />
@@ -831,9 +832,19 @@ function App() {
             )}
           </>
         )}
+        {(ready || paused) && !preview && (
+          <button
+            className="round track-skip ml-auto"
+            aria-label="Next Track"
+            title="Next Track"
+            onClick={() => sound.nextTrack()}
+          >
+            <Icon name="skip" />
+          </button>
+        )}
         <button
           aria-label={sound.muted ? "Unmute" : "Mute"}
-          className="round ml-auto"
+          className={(ready || paused) && !preview ? "round" : "round ml-auto"}
           onClick={mute}
         >
           <Icon name={sound.muted ? "mute" : "volume"} />
@@ -865,6 +876,7 @@ function App() {
           </button>
         )}
       </header>
+      <div role="status" className="song-toast" id="song-toast" hidden />
       {diagnostics && playing && <output id="performance">fps …</output>}
       {playing && (
         <div id="shield" hidden={run.shield <= 0} className="notice">

@@ -1,9 +1,31 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwind from "@tailwindcss/vite";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { VitePWA } from "vite-plugin-pwa";
+// Compile local track metadata into both launch pages. No startup fetch.
+const folder = "public/audio/playlist";
+const manifest = folder + "/playlist.json";
+const entries: (string | { file: string; title: string })[] = existsSync(
+  manifest,
+)
+  ? JSON.parse(readFileSync(manifest, "utf8"))
+  : existsSync(folder)
+    ? readdirSync(folder).filter((f) => f.endsWith(".mp3"))
+    : [];
+const tracks = entries
+  .map((entry) => {
+    const file = typeof entry === "string" ? entry : entry.file;
+    return {
+      file: file.startsWith("/audio/") ? file : "/audio/playlist/" + file,
+      title:
+        typeof entry === "string" ? file.replace(/\.mp3$/i, "") : entry.title,
+    };
+  })
+  .filter((t) => existsSync("public" + t.file));
+if (!tracks.length && existsSync("public/audio/music.mp3"))
+  tracks.push({ file: "/audio/music.mp3", title: "Original game mix" });
 export default defineConfig({
   base: "/",
   // The Android recovery page embeds the complete single-entry bundle.
@@ -90,9 +112,10 @@ export default defineConfig({
     }),
   ],
   define: {
+    __PLAYLIST__: JSON.stringify(tracks),
     __OVERRIDES__: JSON.stringify(
       readdirSync("public/audio").filter((f) =>
-        ["music.mp3", "lord-help-me.mp3", "jesus.mp3"].includes(f),
+        ["lord-help-me.mp3", "jesus.mp3"].includes(f),
       ),
     ),
   },

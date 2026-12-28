@@ -5,7 +5,9 @@ const asset = (name) =>
   readFile(
     new URL(
       "../public/" +
-        (/^(compact\/)?(David|Samson|Daniel|Jonah|Goliath)\./.test(name)
+        (/^(compact\/)?(David|Samson|Daniel|Jonah|Moses|Elijah|Esther|Paul|Goliath)\./.test(
+          name,
+        )
           ? "models/"
           : "art/") +
         name,
@@ -21,9 +23,25 @@ for (const name of [
   "Lions",
   "Chariot",
   "Wave",
-  ...["David", "Goliath", "Samson", "Daniel", "Jonah"].map(
-    (name) => "compact/" + name,
-  ),
+  "Moses",
+  "Elijah",
+  "Esther",
+  "Paul",
+  "Pharaoh",
+  "Royal",
+  "Palace",
+  "Centurion",
+  ...[
+    "David",
+    "Goliath",
+    "Samson",
+    "Daniel",
+    "Jonah",
+    "Moses",
+    "Elijah",
+    "Esther",
+    "Paul",
+  ].map((name) => "compact/" + name),
 ])
   test(
     name + " contains skinned meshes and self-contained skeletal clips",

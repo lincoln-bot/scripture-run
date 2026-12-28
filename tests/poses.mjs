@@ -19,7 +19,16 @@ test("pursuit only draws for a crash, capture and the two protected seconds", ()
   assert.equal(pursuit("caught", c.caught, 0, 2), 0);
   assert.equal(pursuit("caught", 0, 0, 2), 1);
 });
-for (const name of ["David", "Samson", "Daniel", "Jonah"]) {
+for (const name of [
+  "David",
+  "Samson",
+  "Daniel",
+  "Jonah",
+  "Moses",
+  "Elijah",
+  "Esther",
+  "Paul",
+]) {
   test(name + " planted feet and animated clearance", async () => {
     const bytes = await readFile(
       new URL("../public/models/" + name + ".glb", import.meta.url),

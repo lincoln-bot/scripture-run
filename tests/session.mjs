@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Session, totalsKey } from "../src/session.ts";
+import { Session, totalsKey, historyKey } from "../src/session.ts";
 import { questions } from "../src/data/bibleQuestions.ts";
 import { config as c } from "../src/config.ts";
 
@@ -132,7 +132,7 @@ test("no repeats over reloads, including repeated first-question failures", () =
   const s = storage();
   for (let cycle = 0; cycle < 3; cycle++) {
     const ids = new Set();
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < questions.length; i++) {
       const g = new Session(s);
       g.start();
       ask(g);
@@ -146,12 +146,12 @@ test("no repeats over reloads, including repeated first-question failures", () =
       assert.equal(new Set(q.options).size, 4);
       ids.add(q.id);
     }
-    assert.equal(ids.size, 40);
+    assert.equal(ids.size, questions.length);
   }
 });
 test("no repeats within a run when the pool rolls over", () => {
   const s = storage();
-  for (let i = 0; i < 39; i++) {
+  for (let i = 0; i < questions.length - 1; i++) {
     const g = new Session(s);
     g.start();
     ask(g);
@@ -165,15 +165,26 @@ test("no repeats within a run when the pool rolls over", () => {
   assert.notEqual(g.question.id, id);
 });
 
-test("review sheet matches all 40 distinct questions and references", async () => {
+test("review sheet matches all distinct questions and references", async () => {
   const { readFile } = await import("node:fs/promises");
   const review = await readFile(
     new URL("../QUESTIONS_REVIEW.md", import.meta.url),
     "utf8",
   );
-  assert.equal(questions.length, 40);
-  assert.equal(new Set(questions.map((q) => q.question)).size, 40);
+  assert.ok(questions.length >= 120);
+  assert.equal(
+    new Set(questions.map((q) => q.question)).size,
+    questions.length,
+  );
   for (const q of questions) {
+    assert.match(q.book, /^(?:[123] )?[A-Za-z ]+$/);
+    assert.ok(q.chapter > 0 && q.verse > 0);
+    assert.equal(q.options.length, 4);
+    assert.ok(
+      Number.isInteger(q.correctIndex) &&
+        q.correctIndex >= 0 &&
+        q.correctIndex < 4,
+    );
     const expected = [
       q.id,
       q.difficulty,
@@ -213,4 +224,47 @@ test("legacy balances, prices, ownership and selection persist with the run depo
   const empty = new Session(storage());
   assert.equal(empty.choose("Samson"), false);
   assert.equal(empty.runner.name, "David");
+});
+
+test("legacy seen IDs are excluded and reload continues the stored deck", () => {
+  const store = storage();
+  store.setItem(
+    historyKey,
+    JSON.stringify(questions.slice(0, 40).map((q) => q.id)),
+  );
+  const first = new Session(store);
+  first.start();
+  ask(first);
+  const { deck } = JSON.parse(store.getItem(historyKey));
+  assert.equal(deck.length, questions.length - 41);
+  assert.ok(deck.every((id) => id > 40));
+  const second = new Session(store);
+  second.start();
+  ask(second);
+  assert.equal(second.question.id, deck[0]);
+});
+test("all eight heroes retain purchases after reloading and reselecting", () => {
+  const store = storage();
+  store.setItem(totalsKey, JSON.stringify({ coins: 14500 }));
+  let balance = 14500;
+  for (const [name, cost] of Object.entries({
+    David: 0,
+    Samson: 500,
+    Daniel: 1000,
+    Jonah: 1500,
+    Moses: 2000,
+    Elijah: 2500,
+    Esther: 3000,
+    Paul: 4000,
+  })) {
+    const g = new Session(store);
+    assert.ok(g.choose(name));
+    balance -= cost;
+    assert.equal(g.bank, balance);
+    const reloaded = new Session(store);
+    assert.equal(reloaded.runner.name, name);
+    assert.ok(reloaded.choose(name));
+    assert.equal(reloaded.bank, balance);
+  }
+  assert.equal(new Session(store).unlocked.size, 8);
 });

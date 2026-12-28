@@ -49,7 +49,7 @@ try {
     }
     await check("menu", ".choose,.start");
     await p.getByLabel("Choose runner").tap();
-    await check("gallery", ".runner-cards button,.selectRunner");
+    await check("gallery", ".runner-cards button[aria-pressed=true],.selectRunner");
     for (const name of ["Jonah", "Daniel", "Samson", "David"]) {
       await p.getByLabel("Preview " + name).tap();
       await p.getByRole("heading", { name, exact: true }).waitFor();

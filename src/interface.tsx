@@ -1,7 +1,9 @@
+import { useRef, useEffect } from "react";
 import { remember, sound } from "./sound";
 import { runners, type Runner } from "./roster";
 import type { Session } from "./session";
 const paths = {
+  skip: "M5 5l10 7-10 7z M18 5v14",
   volume: "M3 9h4l5-4v14l-5-4H3z M16 8q4 4 0 8 M19 4q7 8 0 16",
   mute: "M3 9h4l5-4v14l-5-4H3z M16 9l6 6 M22 9l-6 6",
   settings:
@@ -44,6 +46,18 @@ export function Gallery({
   close: () => void;
   game: Session;
 }) {
+  const strip = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = strip.current;
+    const card = el?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!card || !el) return;
+    el.scrollTo({
+      left: card.offsetLeft - (el.clientWidth - card.clientWidth) / 2,
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "auto"
+        : "smooth",
+    });
+  }, [runner]);
   const owned = game.unlocked.has(runner.name),
     short = runner.cost - game.bank;
   return (
@@ -52,6 +66,9 @@ export function Gallery({
         <div className="ornament">✦</div>
         <h1>{runner.name}</h1>
         <div className="pursuit">Chased by {runner.chaser}</div>
+        <div className="roster-index">
+          {runners.indexOf(runner) + 1} / {runners.length}
+        </div>
       </div>
       <button
         aria-label="Previous runner"
@@ -68,7 +85,7 @@ export function Gallery({
         <Icon name="next" />
       </button>
       <footer className="absolute w-full">
-        <div className="runner-cards">
+        <div className="runner-cards" ref={strip}>
           {runners.map((r, i) => (
             <button
               key={r.name}

@@ -1,5 +1,5 @@
 // Run with the Vite dev server on port 3553. Render small menu portraits
-// once from the original rigs, without loading four rigs on the phone.
+// once from the original rigs, without loading eight rigs on the phone.
 import { chromium } from "playwright-core";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { runners } from "../src/roster.ts";

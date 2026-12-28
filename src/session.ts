@@ -16,6 +16,8 @@ type Store = Pick<Storage, "getItem" | "setItem">;
 export const totalsKey = "covenant.totals",
   historyKey = "covenant.seen";
 
+const byId = new Map(questions.map((q) => [q.id, q]));
+
 function read(store: Store, key: string) {
   try {
     return JSON.parse(store.getItem(key) ?? "null");
@@ -39,7 +41,8 @@ export class Session {
   remaining = 0;
   question: Question | null = null;
   selected: number | null = null;
-  seen: number[];
+  private deck: number[];
+  private lastId?: number;
   runner: Runner = runners[0];
   unlocked = new Set<string>(["David"]);
   bank: number;
@@ -69,8 +72,17 @@ export class Session {
       runners.find(
         (r) => r.name === stats?.runner && this.unlocked.has(r.name),
       ) ?? runners[0];
-    const ids = read(store, historyKey);
-    this.seen = Array.isArray(ids) ? ids : [];
+    const history = read(store, historyKey);
+    // Older saves recorded drawn IDs instead of remaining IDs.
+    if (Array.isArray(history)) {
+      this.lastId = history[history.length - 1];
+      this.deck = this.newDeck(new Set(history));
+    } else {
+      this.lastId = history?.last;
+      const ids = Array.isArray(history?.deck) ? history.deck : [];
+
+      this.deck = Array.from(new Set<number>(ids)).filter((id) => byId.has(id));
+    }
   }
   private save(key: string, data: unknown) {
     try {
@@ -142,18 +154,24 @@ export class Session {
     this.enter("stumbling", c.stumble);
     this.emit("trip");
   }
-  private ask() {
-    let pool = questions.filter((q) => !this.seen.includes(q.id));
-    if (!pool.length) {
-      this.seen = [];
-      pool = questions.filter((q) => q.id !== this.question?.id);
-    }
-    const preferred = pool.filter(
-      (q) => q.difficulty === (this.revives ? "hard" : "easy"),
+  private newDeck(seen = new Set<number>()) {
+    const deck = shuffled(questions.filter((q) => !seen.has(q.id)));
+    // Give new players a gentle start without grouping the whole deck by difficulty.
+    const j = deck.findIndex(
+      (q) => q.difficulty === "easy" && q.id !== this.lastId,
     );
-    const q = shuffled(preferred.length ? preferred : pool)[0];
-    this.seen.push(q.id);
-    this.save(historyKey, this.seen);
+    if (j > 0) [deck[0], deck[j]] = [deck[j], deck[0]];
+    return deck.map((q) => q.id);
+  }
+  private saveDeck() {
+    this.save(historyKey, { deck: this.deck, last: this.lastId });
+  }
+  private ask() {
+    if (!this.deck.length) this.deck = this.newDeck();
+    const id = this.deck.shift()!;
+    const q = byId.get(id)!;
+    this.lastId = id;
+    this.saveDeck();
     const options = shuffled(q.options) as Question["options"];
     this.question = {
       ...q,
@@ -176,6 +194,19 @@ export class Session {
     this.selected = index;
     if (this.saved) {
       this.revives++;
+      // Promote one unseen challenge for the second revive, keeping all other cards in order.
+      if (this.revives === 1) {
+        if (!this.deck.length) this.deck = this.newDeck();
+        for (const level of ["hard", "medium"]) {
+          const i = this.deck.findIndex(
+            (id) => id !== this.lastId && byId.get(id)?.difficulty === level,
+          );
+          if (i === -1) continue;
+          if (i > 0) this.deck.unshift(...this.deck.splice(i, 1));
+          break;
+        }
+        this.saveDeck();
+      }
       const r = this.run;
       for (const row of r.rows)
         if (

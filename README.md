@@ -15,13 +15,21 @@ Tap the runner's name on the menu. Swipe or use arrows to preview each character
 | Runner | Cost | Pursuit |
 |---|---:|---|
 | David | Free | Goliath |
-| Samson | 500 | Philistine chariot |
-| Daniel | 1,000 | Lions |
-| Jonah | 1,500 | Giant wave |
+| Samson | 500 | Philistine War Chariot & Lion |
+| Daniel | 1,000 | Two Lions |
+| Jonah | 1,500 | Surging Leviathan Sea Wave |
+| Moses | 2,000 | Pharaoh’s Egyptian Chariots |
+| Elijah | 2,500 | Ahab’s Royal Guards |
+| Esther | 3,000 | Haman’s Palace Guards |
+| Paul | 4,000 | Roman Centurions |
 
 ## Audio
 
-The first tap or keypress starts the supplied music loop. Pausing or muting preserves playback position. The track quiets during the quiz and returns to normal as running resumes. The speaker mutes the game. Open Settings from the menu or pause screen to toggle the trip line and hear a preview. The game uses the device's English speech synthesizer when voice files are absent or cannot be decoded. Without a compatible voice, supply recordings.
+The first tap or keypress starts shuffled playback through two streaming channels. Songs play for 45–75 seconds before a three-second crossfade. The quiz lowers the music to 20%. Pausing, muting or switching tabs freezes playback and fades. The skip icon beside the speaker on the start and pause menus selects the next song. A paused change starts on resume.
+
+Edit `public/audio/playlist/playlist.json` and restart Vite or rebuild. Each entry is a filename relative to the playlist folder or an object with `file` and `title`. A path starting with `/audio/` is relative to the public root. Removing the JSON file enables discovery of all MP3s in that folder. If tracks cannot play, the game tries the original instrumental and then an original procedural groove. All local audio is included in the offline cache. Only distribute recordings you have permission to share.
+
+The speaker mutes the game. Open Settings from the menu or pause screen to toggle the trip line and hear a preview. The game uses the device's English speech synthesizer when voice files are absent or cannot be decoded. Without a compatible voice, supply recordings.
 
 Place optional MP3s in public/audio and restart Vite or rebuild. The filenames below are detected at build time.
 
@@ -34,11 +42,11 @@ Place optional MP3s in public/audio and restart Vite or rebuild. The filenames b
 ## Implementation
 
 - src/session.ts owns the seven phases and pause flag. Zustand signals screen changes. The scene updates positions, counters and timer displays directly.
-- src/game.ts holds the track and movement simulation. src/config.ts holds timings and score values. src/roster.ts defines chasers, prices and names.
-- localStorage holds coins, high score, runner selection and unlocks in covenant.totals. A completed run deposits once. A purchase saves ownership and balance together. The game reads earlier saves with no roster. covenant.seen stores question IDs as soon as questions appear.
-- The 40-question pool cycles as a whole. First attempts prefer easy questions. If those run out, the first attempt gets a book and initial-letter clue on a remaining hard question. Second attempts draw hard questions without clues. See QUESTIONS_REVIEW.md.
+- src/game.ts holds the track and movement simulation. src/config.ts holds timings and score values. src/data/characters.ts defines chasers, prices and names.
+- localStorage holds coins, high score, runner selection and unlocks in covenant.totals. A completed run deposits once. A purchase saves ownership and balance together. The game reads earlier saves with no roster. covenant.seen stores the remaining shuffled deck and the last ID drawn. Old lists of previously seen IDs are migrated on load.
+- The 200-question deck starts with an easy question and mixes all three difficulty levels. A successful first revive moves an unseen hard question to the front when possible, then prefers medium if no hard ones remain. A hard first question includes a clue. The deck only refills when exhausted. See QUESTIONS_REVIEW.md.
 - Settings offers High and Low. High enables shadow mapping, floating-point bloom and dust. Low uses one render pass, contact shading and up to 1× resolution. Resolution adapts to frame times every 90 running frames. The app loads the active pair of GLBs on demand and reuses scene geometry, obstacles and instanced coins.
-- All art assets ship locally. See [CREDITS.md](CREDITS.md) for source links and licenses. Rebuild the human rigs with `node tools/build-runners.mjs`. Run phase advances once per 6.4 world units. Lane lean blends on the live body transform. The chaser is visible during crashes and for the two protected seconds after a revive, retreating during the last half second. To rebuild the animal, chariot and wave models, run `node tools/build-chasers.mjs` from the project root.
+- All art assets ship locally. See [CREDITS.md](CREDITS.md) for source links and licenses. Rebuild the human rigs with `node tools/build-runners.mjs` followed by `node tools/build-runners.mjs --compact` for mobile models and guards. Run phase advances once per 6.4 world units. Lane lean blends on the live body transform. The chaser is visible during crashes and for the two protected seconds after a revive, retreating during the last half second. To rebuild the animal, chariot and wave models, run `node tools/build-chasers.mjs` from the project root.
 
 ## Tuning a run
 
@@ -65,8 +73,9 @@ Start `npm run preview -- --port 3000`. Each script uses an isolated Chromium se
 - `SHARP=1 RUNNERS=David node check-poses.mjs` checks both speeds and directions, including swipes at a T, on the development server at port 3553.
 - `URL=http://localhost:3000 node check-android.mjs` uses Pixel 5 emulation. Set `NOGL=1` to exercise the software renderer.
 - `CAPTURE=1 node check-poses.mjs` checks portrait and landscape captures. It uses the development server on port 3553.
-- `node check-poses.mjs` checks the four pairs with controlled clock steps against a Vite **development** server on port 3553. It intercepts modules only inside the test browser.
+- `node check-poses.mjs` checks all eight pairs with controlled clock steps against a Vite **development** server on port 3553. It intercepts modules only inside the test browser.
 - `node check-pace.mjs` jumps the first barrel, slides under the banner and dodges left through 60 metres.
+- On a production preview at port 3554, `node check-expansion.mjs` checks all purchases, chasers and saved selections. `node check-music.mjs` checks the four-track mix, fades, pause and quiz volume.
 - `node check-roster.mjs` uses a temporary 3,000-coin test balance to check purchases, selections, audio and reloads.
 - `node check-controls.mjs` checks landscape navigation, insufficient funds, jump, slide and crash audio calls. Voice checks intercept speech requests. Device speech quality and real phone frame rate need a physical browser.
 
