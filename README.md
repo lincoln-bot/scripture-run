@@ -108,3 +108,16 @@ Before pushing, run `npm test` and `npm run build`. The Vite project builds from
 After deployment, start a run, refresh a nested path and test offline after the service worker finishes caching the game.
 
 Assets and the PWA are served at the origin root. Browser saves and installed apps are tied to their original domain. Install again from your final domain to use that address.
+
+## Global leaderboard and challenges
+
+1. Open the project's Supabase SQL Editor and run [SUPABASE_SETUP.sql](SUPABASE_SETUP.sql). This creates the table, index, access policies and two public RPCs.
+2. For local development, copy `.env.example` to `.env.local` and fill in `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` from the Supabase Connect dialog. Use a publishable or legacy anon key. Never put a secret or service role key into Vite variables.
+3. For production, add the same two variables to Vercel's Production environment and redeploy. Vite reads them at build time.
+4. Finish a run, enter a nickname and open Leaderboard on a second device. With Realtime public channels enabled, a score change refreshes the open list. A 30-second refresh also covers dropped broadcasts. The client loads Supabase on demand.
+
+Scores belong to a browser profile. Clearing site data loses this identity. The server accepts higher scores only and breaks ties by earliest submission, then row ID. The browser UUID acts as a private write token. Keep its column out of public reads and change feeds. RLS and higher-only writes do not validate gameplay. Public browser submissions are suitable for casual play, not verified competitions or prizes.
+
+Without a connection or configuration the game keeps the highest pending result and last known standings locally. Public submission begins only after choosing a nickname. Retry happens on reconnect, next launch and opening the board. Friend links work independently of Supabase. Game Over uses the finished run's distance, Leaderboard uses the best scoring run's distance, and an unnamed player shares as Runner.
+
+For a simulated browser check, start Vite with `VITE_SUPABASE_URL=https://board.test VITE_SUPABASE_ANON_KEY=test-public npm run dev -- --port 3812` and run `node check-leaderboard.mjs` in another terminal. This test intercepts the fake project's requests.

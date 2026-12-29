@@ -90,7 +90,7 @@ try {
     );
     await p.screenshot({ path: "playtest-" + width + "-feedback.png" });
     await p.waitForSelector(".result-card", { timeout: 60000 });
-    await check("over", ".result-card button");
+    await check("over", ".result-card button:not(dialog button), .rank-form input");
     assert.deepEqual(errors, []);
     await p.close();
   }

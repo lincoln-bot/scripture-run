@@ -1,3 +1,5 @@
+import { finishRun } from "../lib/supabase";
+import { ScoreSubmission, ChallengeButton } from "./LeaderboardModal";
 import { useEffect, useRef, useState } from "react";
 import type { Session } from "../session";
 import {
@@ -17,6 +19,18 @@ export function GameOverModal({ game }: { game: Session }) {
     revives: game.revives,
     isNewRecord: game.isNewRecord,
   }));
+  useEffect(
+    () =>
+      finishRun(
+        {
+          hero: stats.hero.name,
+          distance: Math.floor(stats.distance),
+          score: stats.score,
+        },
+        stats.isNewRecord,
+      ),
+    [stats],
+  );
   const [card, setCard] = useState<{ file: File; url: string }>();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -112,6 +126,7 @@ export function GameOverModal({ game }: { game: Session }) {
             </div>
           ))}
         </div>
+        <ScoreSubmission eligible={stats.score > 200 || stats.isNewRecord} />
         {game.storageFailed && (
           <p>Browser storage unavailable. Progress is temporary.</p>
         )}
@@ -178,6 +193,7 @@ export function GameOverModal({ game }: { game: Session }) {
             </dialog>
           </>
         )}
+        <ChallengeButton distance={stats.distance} />
         {notice && (
           <div role="status" className="share-toast">
             {notice}

@@ -89,11 +89,19 @@ try {
     "/",
     "/android.html?starter=1&perf=1",
     "/play/again?safe=1",
+    "/?rival=David&target=12&safe=1",
   ]) {
     const tab = await ctx.newPage();
     const r = await tab.goto(base + path);
     assert.ok(r.fromServiceWorker(), path);
     await tab.waitForSelector(".start:enabled");
+    if (path.includes("rival")) {
+      await tab.locator(".rival-banner").waitFor();
+      await tab.locator(".board-button").tap();
+      await tab.locator(".board-state").waitFor();
+      assert.match(await tab.locator(".board-state").innerText(), /Offline/);
+      await tab.locator(".board-title button").tap();
+    }
     const range = await tab.evaluate(async () => {
       const res = await fetch("/audio/playlist/track2.mp3", {
         headers: { Range: "bytes=12-45" },

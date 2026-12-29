@@ -1,3 +1,7 @@
 dist/
 node_modules/
 playtest-*.png
+
+.env
+.env.*
+!.env.example

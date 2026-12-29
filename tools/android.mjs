@@ -5,7 +5,11 @@ const read = (file) => readFileSync("dist/" + file, "utf8");
 const html = read("index.html");
 const script = /<script type="module"[^>]*src="\/([^"]+)"[^>]*><\/script>/;
 const style = /<link rel="stylesheet"[^>]*href="\/([^"]+)"[^>]*>/;
-const js = read(html.match(script)[1]);
+// Dynamic imports in the inlined entry resolve relative to /android.html.
+// Keep their original assets directory so the offline SDK chunk still loads.
+const entry = html.match(script)[1];
+const directory = "/" + entry.slice(0, entry.lastIndexOf("/") + 1);
+const js = read(entry).replace(/(\bimport\(\s*['"`])\.\//g, "$1" + directory);
 const css = read(html.match(style)[1]);
 const models = Object.fromEntries(
   ["David", "Goliath"].map((name) => [

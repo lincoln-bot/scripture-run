@@ -35,7 +35,7 @@ function makeGlow() {
   return t;
 }
 const glow = makeGlow();
-function halo(color: string) {
+export function halo(color: string) {
   return new T.MeshBasicMaterial({
     color,
     map: glow,

@@ -1,3 +1,5 @@
+import { rival, finishArch } from "./finishArch";
+import { LeaderboardModal } from "./components/LeaderboardModal";
 import { GameOverModal } from "./components/GameOverModal";
 import React, { useEffect, useMemo, useRef } from "react";
 import { createRoot } from "react-dom/client";
@@ -26,6 +28,7 @@ import "@fontsource/cinzel/latin-900.css";
 import "@fontsource/barlow-condensed/latin-700.css";
 import "./style.css";
 import "./portrait.css";
+import "./leaderboard.css";
 import { InstallButton } from "./components/InstallButton";
 import { bindSwipes } from "./swipe";
 import { passProgress } from "./pass";
@@ -116,6 +119,8 @@ function world({
   const scene = new T.Group();
   const path = track(paving, walls, compact);
   scene.add(path.root);
+  const arch = finishArch();
+  if (arch) scene.add(arch.mesh);
   const shadow = new T.Mesh(
     new T.CircleGeometry(1, 20),
     new T.MeshBasicMaterial({
@@ -179,6 +184,7 @@ function world({
   scene.add(shadow, chaserShadow);
   return {
     scene,
+    arch,
     shadow,
     chaserShadow,
     sky,
@@ -217,6 +223,7 @@ function Course({
   const art = useArt();
   const {
     scene,
+    arch,
     shadow,
     chaserShadow,
     sky,
@@ -247,6 +254,7 @@ function Course({
     if (document.hidden || game.paused) return;
     const dt = Math.min(0.05, elapsed);
     const before = game.run;
+    const oldDistance = before.distance;
     const prevPhase = game.phase,
       closeCalls = before.closeCalls;
     const activations = before.activations,
@@ -413,6 +421,16 @@ function Course({
       if (before.shatters !== shatters || (active && prevPhase === "countdown"))
         fx.sparks.fire(run.x, 1.04, 36);
     }
+    if (rival && oldDistance <= rival.target && d > rival.target) {
+      if (!calm) fx.sparks.fire(run.x, run.y + 1.2, 48);
+      sound.effect("correct");
+      const toast = document.getElementById("rival-win");
+      if (toast)
+        toast.animate(
+          [{ opacity: 1 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }],
+          { duration: 2400 },
+        );
+    }
     fx.dust.update(dt, reset);
     fx.sparks.update(dt, reset);
     const approach = pursuit(phase, remaining, run.shield, game.revives);
@@ -502,6 +520,7 @@ function Course({
       previewAngle.current += dt * 0.92;
     }
     camera.updateProjectionMatrix();
+    arch?.update(d, active, camera);
 
     tokens.count = 0;
     orbs.reset();
@@ -784,7 +803,9 @@ function App() {
   });
 
   useGame();
-  const [panel, show] = React.useState<"settings" | "gallery" | null>(null);
+  const [panel, show] = React.useState<
+    "settings" | "gallery" | "leaderboard" | null
+  >(null);
   const [index, setIndex] = React.useState(0);
   const [capable, capability] = React.useState(true);
   const preview = panel === "gallery";
@@ -827,7 +848,7 @@ function App() {
   }, [playing, preview, loaded]);
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (e.repeat || !loaded) return;
+      if (e.repeat || !loaded || e.target instanceof HTMLInputElement) return;
       if (panel) {
         if (e.code === "Escape") close();
         if (preview && e.code === "ArrowLeft") move(-1);
@@ -1057,7 +1078,15 @@ function App() {
           ✦ Protected ✦
         </div>
       )}
-      {panel === "settings" ? (
+      {rival && playing && (
+        <div id="rival-label" hidden>
+          {rival.rival}’s Record · {rival.target}m
+        </div>
+      )}
+      {rival && <div id="rival-win">⚔️ CHALLENGE BEATEN!</div>}
+      {panel === "leaderboard" ? (
+        <LeaderboardModal close={close} />
+      ) : panel === "settings" ? (
         <Settings
           muted={sound.muted}
           mute={mute}
@@ -1099,11 +1128,22 @@ function App() {
                 >
                   <Icon name="people" /> {runner.name} <Icon name="next" />
                 </button>
+                <button
+                  className="choose board-button"
+                  onClick={() => show("leaderboard")}
+                >
+                  🏆 Leaderboard
+                </button>
                 <InstallButton />
               </div>
             ) : (
               <div className="sub">
                 {runner.name} · {2 - game.revives} revives left
+              </div>
+            )}
+            {ready && rival && (
+              <div className="rival-banner">
+                ⚔️ {rival.rival} challenged you to beat {rival.target}m!
               </div>
             )}
           </div>
