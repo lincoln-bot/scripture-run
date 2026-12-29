@@ -1,3 +1,4 @@
+import { phone } from "./performance";
 import { questFor, signatures } from "./data/characters";
 import { useRef, useEffect } from "react";
 import { remember, sound } from "./sound";
@@ -212,7 +213,10 @@ export function Settings({
           Trip voice<strong>{sound.short ? "Jesus!" : "Lord, help me!"}</strong>
         </button>
         <button className="option quality" disabled={!capable} onClick={flip}>
-          Graphics<strong>{low ? "Battery Saver" : "High"}</strong>
+          Graphics
+          <strong>
+            {low ? (phone ? "Optimized Mobile" : "Battery Saver") : "High"}
+          </strong>
         </button>
         <button
           className="option"
@@ -225,9 +229,13 @@ export function Settings({
           Vibration<strong>{sound.vibration ? "On" : "Off"}</strong>
         </button>
         <p>
-          {low
-            ? "Lower resolution, contact shadows and fewer effects."
-            : "Detailed shadows, golden dust and bloom."}
+          {phone
+            ? low
+              ? "Adaptive resolution and fewer effects for smoother play."
+              : "Adds golden dust and bloom at up to 1× resolution."
+            : low
+              ? "Lower resolution, contact shadows and fewer effects."
+              : "Detailed shadows, golden dust and bloom."}
         </p>
         <button className="menu" onClick={close}>
           Done

@@ -148,11 +148,22 @@ export class Playlist {
       title: "Sunrise · Synth groove",
     });
   }
+  get needsGesture() {
+    return (
+      this.enabled &&
+      ((!!this.active.track && this.active.audio.paused) ||
+        ((this.waiting || this.fade > 0) && this.spare.audio.paused))
+    );
+  }
   private play(slot: Channel) {
-    if (slot.track && slot.audio.paused)
-      void slot.audio.play().catch(() => {
-        /* Retry on the next gesture. */
-      });
+    try {
+      if (slot.track && slot.audio.paused)
+        void slot.audio.play().catch(() => {
+          /* Retry on the next gesture. */
+        });
+    } catch {
+      /* Older WebViews may throw synchronously on play(). */
+    }
   }
   next() {
     if (this.fade || (this.waiting && this.enabled)) {
@@ -173,16 +184,30 @@ export class Playlist {
     for (const slot of [this.active, this.spare]) {
       const param = slot.gain.gain;
       const target = slot === this.active ? 1 : 0;
-      param.cancelScheduledValues(now);
-      param.setValueAtTime(
-        target + ((1 - 2 * target) * this.fade) / fadeSeconds,
-        now,
-      );
-      if (this.fade && this.enabled)
-        param.linearRampToValueAtTime(target, now + this.fade);
+      try {
+        param.cancelScheduledValues(now);
+        param.setValueAtTime(
+          target + ((1 - 2 * target) * this.fade) / fadeSeconds,
+          now,
+        );
+        if (this.fade && this.enabled)
+          param.linearRampToValueAtTime(target, now + this.fade);
+      } catch {
+        // When automation is unavailable, leave only the active deck audible.
+        try {
+          param.value = target;
+        } catch {}
+      }
     }
   }
   private tick = () => {
+    try {
+      this.advance();
+    } catch {
+      /* A media error must not interrupt gameplay. */
+    }
+  };
+  private advance() {
     const now = this.ctx.currentTime,
       elapsed = now - this.lastTime;
     this.lastTime = now;
@@ -205,7 +230,7 @@ export class Playlist {
       this.played = 0;
       this.next();
     }
-  };
+  }
   sync(enabled: boolean) {
     if (!enabled) {
       if (!this.enabled) return;

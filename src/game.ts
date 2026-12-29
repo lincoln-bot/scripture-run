@@ -54,6 +54,9 @@ export function generate(n: number, z = c.firstRow + n * c.rowSpacing): Row {
     z,
   );
 }
+function isLow(k: Kind | null) {
+  return k === "cart" || k === "barrel";
+}
 function recycle(row: Row, n: number, z: number) {
   row.z = z;
   row.warning = -1;
@@ -88,7 +91,7 @@ function recycle(row: Row, n: number, z: number) {
     blocks[a] = kinds[Math.floor(Math.random() * kinds.length)];
     if (beat > c.restRows && Math.random() < 0.78)
       blocks[b] = kinds[Math.floor(Math.random() * kinds.length)];
-    const jump = blocks.findIndex((k) => k === "cart" || k === "barrel");
+    const jump = blocks.findIndex(isLow);
     if (jump >= 0 && Math.random() < 0.7) trail = jump;
   }
   // Reserve a single moving barrel or a launch lane. Both leave an open route.
@@ -195,13 +198,30 @@ export class Run {
   shield = 0;
   hit: Kind | null = null;
   queue: { action: Action; left: number }[] = [];
+  // Reuse input slots and compact the short queue in place. Splice would
+  // construct a discarded array on every buffered action.
+  private slots = Array.from({ length: 16 }, () => ({
+    action: "jump" as Action,
+    left: 0,
+  }));
+  private removeInput(i: number) {
+    const slot = this.queue[i];
+    for (let j = i + 1; j < this.queue.length; j++)
+      this.slots[j - 1] = this.queue[j - 1] = this.queue[j];
+    this.queue.pop();
+    this.slots[this.queue.length] = slot;
+  }
   input(action: Action) {
     // A deliberate drop supersedes an earlier queued jump.
     if (action === "slide" && this.air >= 0) {
       for (let i = this.queue.length - 1; i >= 0; i--)
-        if (this.queue[i].action === "jump") this.queue.splice(i, 1);
+        if (this.queue[i].action === "jump") this.removeInput(i);
     }
-    this.queue.push({ action, left: c.buffer });
+    if (this.queue.length === this.slots.length) this.removeInput(0);
+    const slot = this.slots[this.queue.length];
+    slot.action = action;
+    slot.left = c.buffer;
+    this.queue.push(slot);
   }
   act(action: Action) {
     if (action === "left" || action === "right") {
@@ -240,7 +260,7 @@ export class Run {
   tick(dt: number) {
     for (let i = 0; i < this.queue.length;) {
       const q = this.queue[i];
-      if (this.act(q.action) || (q.left -= dt) <= 0) this.queue.splice(i, 1);
+      if (this.act(q.action) || (q.left -= dt) <= 0) this.removeInput(i);
       else i++;
     }
     this.magnet = Math.max(0, this.magnet - dt);
@@ -258,8 +278,10 @@ export class Run {
     this.laneAge += dt;
     this.move = Math.max(0, this.move - dt);
     if (this.move < 1e-9) this.move = 0;
-    const t = 1 - this.move / c.laneSeconds;
-    this.x = this.from + (this.lane * c.lane - this.from) * (1 - (1 - t) ** 2);
+    const target = this.lane * c.lane;
+    if (this.move > 0)
+      this.x += (target - this.x) * (1 - Math.exp(-c.laneDamping * dt));
+    else this.x = target;
     this.slide = Math.max(0, this.slide - dt);
     const airborne = this.y > 0;
     if (this.drop > 0) {
@@ -291,11 +313,12 @@ export class Run {
     if (airborne && this.y === 0) {
       this.landings++;
       if (!this.slide) {
-        const jump = this.queue.findIndex((q) => q.action === "jump");
-        if (jump >= 0) {
-          this.queue.splice(jump, 1);
-          this.act("jump");
-        }
+        for (let jump = 0; jump < this.queue.length; jump++)
+          if (this.queue[jump].action === "jump") {
+            this.removeInput(jump);
+            this.act("jump");
+            break;
+          }
       }
     }
     for (let i = 0; i < this.rows.length; i++) {

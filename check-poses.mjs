@@ -25,11 +25,11 @@ try {
       const response = await route.fetch();
       const body = (await response.text())
         .replace(
-          "const dt = Math.min(.05, elapsed);",
+          "const dt = Math.min(maxDelta, elapsed);",
           "const dt=window.step||0; window.step=0;",
         )
         .replace(
-          "game.advance(game.active ? dt : elapsed);",
+          "game.advance(game.active ? motionBudget(elapsed) : elapsed);",
           "game.advance(dt);",
         )
         .replace(

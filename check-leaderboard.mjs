@@ -27,7 +27,7 @@ try {
         "const game = window.game = new Session(",
       )
       .replace(
-        "game.advance(game.active ? dt : elapsed);",
+        "game.advance(game.active ? motionBudget(elapsed) : elapsed);",
         "game.advance(window.step||0);window.step=0;",
       );
     await route.fulfill({ response, body });

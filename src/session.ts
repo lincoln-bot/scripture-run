@@ -17,6 +17,7 @@ type Store = Pick<Storage, "getItem" | "setItem">;
 export const totalsKey = "covenant.totals",
   historyKey = "covenant.seen";
 
+const questNames = Object.keys(quests) as (keyof typeof quests)[];
 const byId = new Map(questions.map((q) => [q.id, q]));
 
 function read(store: Store, key: string) {
@@ -109,7 +110,7 @@ export class Session {
     }
   }
   private unlockQuests() {
-    for (const name of Object.keys(quests) as (keyof typeof quests)[]) {
+    for (const name of questNames) {
       const [key, goal] = quests[name];
       if (this.progress[key] >= goal) this.unlocked.add(name);
     }

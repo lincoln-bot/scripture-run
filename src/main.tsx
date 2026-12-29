@@ -1,3 +1,4 @@
+import { phone, phoneParticles, maxDelta, motionBudget } from "./performance";
 import { faithFx, syncPowerHUD } from "./faithFx";
 import { signatures } from "./data/characters";
 import "./faith.css";
@@ -42,7 +43,10 @@ import { shadeStreet } from "./mobile";
 import { softwareRenderer } from "./compat";
 const android = /Android/i.test(navigator.userAgent);
 const mobile = android || matchMedia("(pointer: coarse)").matches;
-const maxDpr = Math.min(window.devicePixelRatio || 1, mobile ? 1.25 : 1.5);
+const maxDpr = Math.min(
+  window.devicePixelRatio || 1,
+  phone ? 1 : mobile ? 1.25 : 1.5,
+);
 function showNumber(id: string, value: number) {
   const el = document.getElementById(id);
   if (!el) return;
@@ -135,7 +139,8 @@ function world({
   const shadow = new T.Mesh(
     new T.CircleGeometry(1, 20),
     new T.MeshBasicMaterial({
-      color: "#632f32",
+      color: phone ? "#241523" : "#632f32",
+      depthWrite: !phone,
       transparent: true,
       opacity: 0.41,
     }),
@@ -152,7 +157,21 @@ function world({
   shadow.scale.set(0.54, 0.32, 1);
   const chaserShadow = shadow.clone();
   chaserShadow.material = shadow.material.clone();
-  chaserShadow.material.opacity = software ? 1 : 0.3;
+  chaserShadow.material.opacity = software ? 1 : phone ? 0.35 : 0.3;
+  const footprints = phone
+    ? new T.InstancedMesh(
+        shadow.geometry,
+        chaserShadow.material,
+        game.run.rows.length * 3,
+      )
+    : null;
+  if (footprints) {
+    footprints.frustumCulled = false;
+    footprints.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    scene.add(footprints);
+  }
+  const stamp = new T.Object3D();
+  stamp.rotation.x = -Math.PI / 2;
   const blocks = kinds.map(obstacle),
     token = coin(compact);
   for (const block of blocks) block.castShadow = block.receiveShadow = true;
@@ -199,6 +218,8 @@ function world({
     powers,
     shadow,
     chaserShadow,
+    footprints,
+    stamp,
     sky,
     orbs,
     path,
@@ -239,6 +260,8 @@ function Course({
     powers,
     shadow,
     chaserShadow,
+    footprints,
+    stamp,
     sky,
     orbs,
     path,
@@ -265,7 +288,7 @@ function Course({
     const elapsed = Math.max(0, (now - previous) / 1000);
     previous = now;
     if (document.hidden || game.paused) return;
-    const dt = Math.min(0.05, elapsed);
+    const dt = Math.min(maxDelta, elapsed);
     const before = game.run;
     const { scrolls, torches, survivors, smashed } = before.events;
     const oldDistance = before.distance;
@@ -332,7 +355,7 @@ function Course({
       quality.current.frames = quality.current.total = 0;
     }
 
-    game.advance(game.active ? dt : elapsed);
+    game.advance(game.active ? motionBudget(elapsed) : elapsed);
     if (game.resumeLeft) {
       showNumber("resume-count", Math.ceil(game.resumeLeft));
       return;
@@ -375,7 +398,8 @@ function Course({
     lastRun.current = run;
     const picked = before.coins > coins;
     const calm = reduceMotion.matches;
-    fx.counters(game.score, picked, dt, active);
+    if (fx.counters(game.score, picked, now, active, reset))
+      showNumber("distance", Math.floor(d));
     path.update(d, calm);
     sky.update(d, fog.current, sun.current, ambient.current, rim.current, calm);
     if (active) {
@@ -568,6 +592,7 @@ function Course({
     camera.updateProjectionMatrix();
     arch?.update(d, active, camera);
 
+    if (footprints) footprints.count = 0;
     tokens.count = 0;
     orbs.reset();
     for (let i = 0; i < rows.length; i++) {
@@ -592,6 +617,18 @@ function Course({
           barrel.rotation.z = -x / 0.58;
         }
         for (let j = 0; j < props.length; j++) {
+          if (footprints && row.blocks[j]) {
+            const radius =
+              (row.blocks[j] === "pillar" ? 0.8 : 0.94) * (1 - progress);
+            stamp.position.set(
+              row.rolling === j ? barrel.position.x : (j - 1) * c.lane,
+              0.032,
+              group.position.z,
+            );
+            stamp.scale.set(radius, radius * 0.68, 1);
+            stamp.updateMatrix();
+            footprints.setMatrixAt(footprints.count++, stamp.matrix);
+          }
           const lane = props[j];
           for (let k = 0; k < lane.length; k++)
             lane[k].visible = row.rolling !== j && row.blocks[j] === kinds[k];
@@ -621,11 +658,18 @@ function Course({
         tokens.setMatrixAt(tokens.count++, transform.matrix);
       }
     }
+    if (footprints) {
+      footprints.visible = footprints.count > 0;
+      if (footprints.visible) footprints.instanceMatrix.needsUpdate = true;
+    }
     tokens.instanceMatrix.needsUpdate = true;
     const ember = transition(d, c.sinaiStart);
     motes.visible = !low || ember > 0;
     if (motes.visible) {
-      motes.geometry.setDrawRange(0, low ? 48 : 220);
+      motes.geometry.setDrawRange(
+        0,
+        phone ? phoneParticles.embers : low ? 48 : 220,
+      );
       motes.material.size = 0.034 + 0.045 * ember;
       motes.material.opacity = (low ? ember : 1) * 0.78;
       motes.material.color.setRGB(1, 0.77 - 0.55 * ember, 0.4 - 0.37 * ember);
@@ -721,7 +765,7 @@ function Course({
     shadow.position.set(run.x, 0.037, 0);
     shadow.material.opacity = art.software
       ? 1 / (1 + elevation)
-      : (low ? 0.35 : 0.17) / (1 + elevation);
+      : (phone || low ? 0.35 : 0.17) / (1 + elevation);
 
     giant.body.visible = approach >= 0;
     chaserShadow.visible = giant.body.visible && runner.asset !== "Wave";
@@ -781,7 +825,6 @@ function Course({
       bar.style.transform = "scaleX(" + remaining / c.quiz + ")";
     const shield = document.getElementById("shield");
     if (shield) shield.hidden = run.shield <= 0;
-    showNumber("distance", Math.floor(d));
     showNumber("coins", phase === "menu" ? game.bank : run.coins);
     if (phase === "quiz") showNumber("seconds", Math.ceil(remaining));
     if (phase === "countdown")
@@ -821,7 +864,7 @@ function Course({
       <primitive object={scene} />
       <primitive object={hero.body} />
       <primitive object={giant.body} />
-      <Renderer low={low} game={game} />
+      <Renderer low={low} game={game} hero={hero.body} />
     </>
   );
 }
@@ -849,7 +892,7 @@ function App() {
   const [low, setLow] = React.useState(() => {
     try {
       const preference = localStorage.getItem("covenant.low");
-      return safe || preference === "1" || (android && preference === null);
+      return safe || preference === "1" || (phone && preference === null);
     } catch {
       return true;
     }
@@ -987,7 +1030,7 @@ function App() {
       <Canvas
         shadows={mobile || low ? false : "percentage"}
         className="game-canvas"
-        dpr={low ? Math.min(maxDpr, mobile ? 0.72 : 1) : maxDpr}
+        dpr={phone ? 1 : low ? Math.min(maxDpr, mobile ? 0.72 : 1) : maxDpr}
         key={recover ? "recovery" : "initial"}
         gl={
           recover
@@ -995,6 +1038,10 @@ function App() {
             : createRenderer
         }
         onCreated={({ gl }) => {
+          if (phone && !("software" in gl)) {
+            gl.setPixelRatio(1);
+            gl.shadowMap.enabled = false;
+          }
           gl.domElement.addEventListener("webglcontextlost", (e) => {
             e.preventDefault();
             pause(true);

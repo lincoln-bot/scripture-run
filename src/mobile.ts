@@ -44,3 +44,38 @@ export function shadeStreet(root: T.Group) {
   });
   return Array.from(materials.values());
 }
+
+// Three's compile traverses hidden children, but doesn't upload their buffers.
+// A scissored pass uploads the hidden biome, skinned pursuer and FX before
+// the launch cover goes away. Never expose this pass to the player.
+export function warmScene(
+  gl: T.WebGLRenderer,
+  scene: T.Scene,
+  camera: T.Camera,
+) {
+  gl.compile(scene, camera);
+  const hidden: T.Object3D[] = [],
+    culled: T.Object3D[] = [];
+  const rect = gl.getScissor(new T.Vector4());
+  const scissor = gl.getScissorTest();
+  try {
+    scene.traverse((obj) => {
+      if (!obj.visible) {
+        hidden.push(obj);
+        obj.visible = true;
+      }
+      if (obj.frustumCulled) {
+        culled.push(obj);
+        obj.frustumCulled = false;
+      }
+    });
+    gl.setScissorTest(true);
+    gl.setScissor(0, 0, 1, 1);
+    gl.render(scene, camera);
+  } finally {
+    for (const obj of hidden) obj.visible = false;
+    for (const obj of culled) obj.frustumCulled = true;
+    gl.setScissor(rect);
+    gl.setScissorTest(scissor);
+  }
+}

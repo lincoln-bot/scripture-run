@@ -133,14 +133,14 @@ export function softwareRenderer(canvas: HTMLCanvasElement) {
       }
     }
   }
-  function draw(mesh: T.Mesh) {
+  function draw(mesh: T.Mesh, prepareOnly = false) {
     const g = mesh.geometry,
       pos = g.attributes.position,
       colors = g.attributes.color,
       normals = g.attributes.normal;
     if (!pos || !colors) return;
     const mat = mesh.material as T.MeshStandardMaterial;
-    if (mat.opacity < 0.5) return;
+    if (!prepareOnly && mat.opacity < 0.5) return;
     if (vertices.length < pos.count * 3)
       vertices = new Float32Array(pos.count * 3);
     const e = matrix.elements;
@@ -158,7 +158,10 @@ export function softwareRenderer(canvas: HTMLCanvasElement) {
       rgb = new Uint32Array(length / 3);
       for (let i = 0; i < length; i += 3) {
         const a = g.index ? g.index.array[i] : i;
-        const light = 0.73 + 0.21 * normals.getY(a) + 0.12 * normals.getX(a);
+        // The unlit Red Sea walls have authored colors but no vertex normals.
+        const light = normals
+          ? 0.73 + 0.21 * normals.getY(a) + 0.12 * normals.getX(a)
+          : 1;
         color
           .fromBufferAttribute(colors, a)
           .multiplyScalar(light * (mat.map ? 0.67 : 1))
@@ -171,6 +174,7 @@ export function softwareRenderer(canvas: HTMLCanvasElement) {
       }
       paint.set(g, rgb);
     }
+    if (prepareOnly) return;
     const points = packed?.xyz ?? pos.array;
     const weights = g.attributes.skinWeight?.array,
       indices = g.attributes.skinIndex?.array;
@@ -270,6 +274,21 @@ export function softwareRenderer(canvas: HTMLCanvasElement) {
     },
     getDrawingBufferSize(size: T.Vector2) {
       return size.set(w, h);
+    },
+    compile(scene: T.Scene) {
+      // Build palettes, position indices and scratch buffer capacity before
+      // the first frame, including hidden biomes and the selected chaser.
+      scene.traverse((obj) => {
+        if (!(obj instanceof T.Mesh)) return;
+        draw(obj, true);
+        if (
+          obj instanceof T.SkinnedMesh &&
+          joints.length < obj.skeleton.bones.length * 16
+        )
+          joints = new Float32Array(obj.skeleton.bones.length * 16);
+        if (obj.frustumCulled && !obj.geometry.boundingSphere)
+          obj.geometry.computeBoundingSphere();
+      });
     },
     render(scene: T.Scene, camera: T.Camera) {
       if (!w) return;

@@ -77,6 +77,9 @@ export function bindSwipes(
   function end(e: TouchEvent) {
     for (let i = 0; i < e.changedTouches.length; i++)
       if (e.changedTouches[i].identifier === finger) {
+        // A fast flick can finish before Android dispatches a move event.
+        const t = e.changedTouches[i];
+        if (e.type === "touchend" && !locked) move(t.clientX, t.clientY);
         finger = null;
         release(e.type === "touchcancel");
       }

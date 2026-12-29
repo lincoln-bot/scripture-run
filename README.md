@@ -73,12 +73,12 @@ Place optional MP3s in public/audio and restart Vite or rebuild. The filenames b
 Edit [src/config.ts](src/config.ts) and rebuild. Times use seconds, distances use world units, FOV uses degrees and tilt uses radians.
 
 - `startSpeed`, `acceleration` and `maxSpeed` set the pace. Keep the cap above the starting speed. Coin arcs use the same speed curve and `rise`, `height` and `fall` as the jump.
-- `laneSeconds`, `swipePixels`, `buffer`, `slide` and `drop` tune input. Swipes fire after 24 CSS pixels of travel and lock until release. Lane changes take 75 ms. A jump can queue for 150 ms before landing. Swiping down in the air drops for 63 ms and starts a full slide at ground contact. After five introductory rows, `restRows` clear rows alternate with groups of `busyRows`. Spacing varies around `rowSpacing` by up to `spacingVariation`, allowing time to cross both lanes.
+- `laneSeconds`, `laneDamping`, `swipePixels`, `buffer`, `slide` and `drop` tune input. Swipes fire after 24 CSS pixels of travel and lock until release. Lane changes take 75 ms. A jump can queue for 150 ms before landing. Swiping down in the air drops for 63 ms and starts a full slide at ground contact. After five introductory rows, `restRows` clear rows alternate with groups of `busyRows`. Spacing varies around `rowSpacing` by up to `spacingVariation`, allowing time to cross both lanes.
 - `cameraHeight`, `cameraBack` and `fov` set the base view. The portrait offsets increase as the screen narrows. `fovGain` is the extra angle at full speed. Reduced motion disables bob, lean, shake, pickup and landing particles, and counter animation.
 
 ## Android
 
-Android caps rendering at 1.25× CSS resolution, starts low at 0.72× and adjusts to measured frame time. The simulation advances by at most 50 ms per frame, with a separate real-time quiz clock. Android defaults to low quality and streams music. When WebGL2 is unavailable, the compatibility renderer draws the same skinned geometry at a reduced resolution with simpler lighting and no textures. Add `?safe=1` to force it. Browser saves use the same storage keys in either mode.
+Android phones default to Optimized Mobile. Graphics in Settings switches between this mode and High (bloom), subject to device support. Both cap the pixel ratio at 1 and use compact models, flat shadows and a combined budget of 25 dust, spark and ember particles. Resolution can drop further under load. Tablets retain the high-quality materials and models. Prewarming draws hidden effects once beneath the launch cover. The score and distance update at most ten times a second. Visual effects advance by up to 33 ms per frame. Movement integrates up to one 30 Hz frame in steps of at most 1/120 s, keeping 30 and 60 Hz travel equal. The quiz clock runs separately. When WebGL2 is unavailable, the compatibility renderer draws the same skinned geometry at a reduced resolution with simpler lighting and no textures. Add `?safe=1` to force it. Browser saves use the same storage keys in either mode.
 
 The production build also creates `/android.html`. This page includes the compiled game, styles and compact David and Goliath models in its HTML. Music, other runners and their pursuers still load separately. Add `?starter=1` to start with David for recovery. A regular Android launch that stalls for 14 seconds switches to this page. With the build served on port 3554, `BUNDLED=1 node check-android.mjs` tests it with WebGL, storage and secondary HTTP requests blocked.
 
@@ -91,6 +91,7 @@ Start `npm run preview -- --port 3000`. Each script uses an isolated Chromium se
 
 - `LOW=1 node check.mjs` plays through revives, capture, restart, a wrong answer and timeout. Omit LOW for high quality.
 - `SHARP=1 RUNNERS=David node check-poses.mjs` checks both speeds and directions, including swipes at a T, on the development server at port 3553.
+- `URL=http://localhost:3922 node check-phone.mjs` checks graphics tiers and shader counts against a development server.
 - `URL=http://localhost:3000 node check-android.mjs` uses Pixel 5 emulation. Set `NOGL=1` to exercise the software renderer.
 - `CAPTURE=1 node check-poses.mjs` checks portrait and landscape captures. It uses the development server on port 3553.
 - `node check-poses.mjs` checks all twelve pairs with controlled clock steps against a Vite **development** server on port 3553. It intercepts modules only inside the test browser.

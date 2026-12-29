@@ -36,12 +36,12 @@ try {
         "const game = window.testGame = new Session(",
       )
       .replace(
-        "game.advance(game.active ? dt : elapsed);",
+        "game.advance(game.active ? motionBudget(elapsed) : elapsed);",
         "game.advance(window.step||0);window.step=0;",
       )
       .replace(
         "fx.sparks.update(dt, reset);",
-        "fx.sparks.update(dt, reset);if(fx.sparks.mesh.count>=36) window.bigBurst=game.revives;",
+        "fx.sparks.update(dt, reset);if(fx.sparks.mesh.count===fx.sparks.mesh.instanceMatrix.count) window.bigBurst=game.revives;",
       );
     await route.fulfill({ response, body });
   });

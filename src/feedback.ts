@@ -1,3 +1,4 @@
+import { phone, phoneParticles } from "./performance";
 import type { Run } from "./game";
 import * as T from "three";
 import { config as c } from "./config";
@@ -8,16 +9,21 @@ export const reduceMotion = window.matchMedia(
 // Recycle both effects in two draws. The meshes shrink to zero as particles expire.
 function pool(gold: boolean) {
   const life = gold ? c.burstLife : c.dustLife;
-  const items = Array.from({ length: 48 }, () => ({
-    age: life,
-    x: 0,
-    y: 0,
-    z: 0,
-    vx: 0,
-    vy: 0,
-    vz: 0,
-    r: 0,
-  }));
+  const items = Array.from(
+    {
+      length: phone ? (gold ? phoneParticles.sparks : phoneParticles.dust) : 48,
+    },
+    () => ({
+      age: life,
+      x: 0,
+      y: 0,
+      z: 0,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      r: 0,
+    }),
+  );
   const mesh = new T.InstancedMesh(
     gold ? new T.OctahedronGeometry() : new T.IcosahedronGeometry(),
     new T.MeshBasicMaterial({
@@ -38,6 +44,7 @@ function pool(gold: boolean) {
   function fire(x: number, y: number, count = gold ? 12 : 18) {
     const scatter = count > 24;
     const trail = count <= 4;
+    count = Math.min(count, items.length);
     for (let i = 0; i < count; i++) {
       const p = items[cursor++ % items.length];
       const a = (i * Math.PI * 2) / count;
@@ -87,7 +94,9 @@ function pool(gold: boolean) {
 export function feedback() {
   const sparks = pool(true),
     dust = pool(false);
-  let displayed = 0;
+  let lastPaint = -Infinity,
+    pulseDue = false;
+  const pulseIds = ["coins", "score"];
   const pulses = new WeakMap<HTMLElement, Animation>();
   const pulseFrames = [
     { transform: "scale(1)" },
@@ -106,22 +115,23 @@ export function feedback() {
   function counters(
     score: number,
     picked: boolean,
-    dt: number,
+    now: number,
     running: boolean,
+    reset: boolean,
   ) {
-    const points = document.getElementById("score");
-    if (!running || !points) {
-      displayed = score;
-      return;
+    if (reset || !running) {
+      lastPaint = -Infinity;
+      pulseDue = false;
     }
-    const next = reduceMotion.matches
-      ? score
-      : Math.min(
-          score,
-          displayed + dt * Math.max(32, (score - displayed) * 24),
-        );
-    if (picked && !reduceMotion.matches) {
-      for (const id of ["coins", "score"]) {
+    if (!running) return false;
+    pulseDue ||= picked;
+    if (now - lastPaint < 100) return false;
+    const points = document.getElementById("score");
+    if (!points) return false;
+    lastPaint = now;
+    if (pulseDue && !reduceMotion.matches) {
+      pulseDue = false;
+      for (const id of pulseIds) {
         const el = document.getElementById(id);
         if (!el || !el.animate) continue;
         const pulse = pulses.get(el);
@@ -138,9 +148,9 @@ export function feedback() {
           );
       }
     }
-    displayed = next;
-    const value = String(Math.floor(next));
+    const value = String(score);
     if (points.textContent !== value) points.textContent = value;
+    return true;
   }
   function badge(id: string, label: string) {
     let last = -1,

@@ -5,6 +5,11 @@ import { config as c } from "./config";
 import type { Run } from "./game";
 import { verses } from "./faith";
 
+let previousMeter: HTMLElement | null = null,
+  previousFill = -1,
+  previousSeconds = -1,
+  previousSurge = -1,
+  previousTrim = false;
 export function syncPowerHUD(
   run: Run,
   scrolls: number,
@@ -23,17 +28,30 @@ export function syncPowerHUD(
   const pct = Math.ceil(
     100 * (e.active ? e.remaining / e.duration : e.charge / c.chargeCoins),
   );
-  const text = e.active ? Math.ceil(e.remaining) + "s" : pct + "%";
-  if (text !== label.textContent) label.textContent = text;
-  if (meter.dataset.fill !== String(pct)) {
-    meter.dataset.fill = String(pct);
+  const seconds = Math.ceil(e.remaining),
+    surge = Math.ceil(e.surge),
+    trim = scrolls >= 3;
+  const fresh = previousMeter !== meter;
+  if (
+    fresh ||
+    pct !== previousFill ||
+    seconds !== previousSeconds ||
+    trim !== previousTrim
+  ) {
+    label.textContent = seconds ? seconds + "s" : pct + "%";
     meter.style.setProperty("--charged", pct + "%");
+    meter.classList.toggle("ready", ready);
+    meter.classList.toggle("radiant", trim);
+    meter.classList.toggle("powered", !!e.active);
+    previousFill = pct;
+    previousSeconds = seconds;
+    previousTrim = trim;
   }
-  meter.classList.toggle("ready", ready);
-  meter.classList.toggle("radiant", scrolls >= 3);
-  meter.classList.toggle("powered", !!e.active);
-  const alert = e.surge ? "CHASER SURGE!  ·  " + Math.ceil(e.surge) + "s" : "";
-  if (warning.textContent !== alert) warning.textContent = alert;
+  if (fresh || surge !== previousSurge) {
+    warning.textContent = surge ? "CHASER SURGE!  ·  " + surge + "s" : "";
+    previousSurge = surge;
+  }
+  previousMeter = meter;
   const note =
     e.survivors > survivors
       ? "+500 Surge Survivor"

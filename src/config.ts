@@ -2,6 +2,7 @@
 export const config = {
   lane: 2.15,
   laneSeconds: 0.075,
+  laneDamping: 52,
   buffer: 0.15,
   swipePixels: 24,
   rise: 0.235,

@@ -1,3 +1,5 @@
+import { phone, phoneParticles } from "./performance";
+import { warmScene } from "./mobile";
 import { useMemo, useEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useGLTF, useTexture } from "@react-three/drei";
@@ -20,7 +22,7 @@ const assets = {
 export function useArt() {
   const gl = useThree((s) => s.gl);
   const software = "software" in gl;
-  const compact = software || /Android/i.test(navigator.userAgent);
+  const compact = software || phone;
 
   const maps = useTexture(
     software
@@ -64,7 +66,7 @@ export function useArt() {
 
 export function usePair(runner: Runner) {
   const folder =
-    useThree((s) => "software" in s.gl) || /Android/i.test(navigator.userAgent)
+    useThree((s) => "software" in s.gl) || phone
       ? "/models/compact/"
       : "/models/";
   const [hero, chaser] = useGLTF([
@@ -115,7 +117,7 @@ function pursuitGroup(
             transparent: true,
             opacity: 0.72,
           }),
-          24,
+          phone ? 8 : 24,
         )
       : null;
   if (fire) {
@@ -135,7 +137,7 @@ function pursuitGroup(
     right.animate(name, dt, speed * 0.965, distance, poseTime);
     if (!fire) return;
     time += dt;
-    for (let i = 0; i < 24; i++) {
+    for (let i = 0; i < fire.count; i++) {
       const t = (time * 1.5 + i * 0.379) % 1;
       spark.position.set(
         (i % 2 ? 0.49 : -0.49) + Math.sin(i * 7.3) * 0.31,
@@ -171,10 +173,7 @@ function actor(
   rig.traverse((m) => {
     if (m instanceof T.Mesh) {
       m.castShadow = true;
-      if (
-        /Android/i.test(navigator.userAgent) &&
-        m.material instanceof T.MeshStandardMaterial
-      ) {
+      if (phone && m.material instanceof T.MeshStandardMaterial) {
         m.material = new T.MeshLambertMaterial({
           vertexColors: m.material.vertexColors,
           color: m.material.color,
@@ -209,7 +208,7 @@ function actor(
             : 0.092;
       current?.fadeOut(blend);
       action.reset();
-      if (["stumble", "caught", "jump", "land", "slide"].includes(name)) {
+      if (name !== "run" && name !== "idle") {
         action.setLoop(T.LoopOnce, 1);
         action.clampWhenFinished = true;
         if (name === "caught" || name === "stumble")
@@ -238,7 +237,7 @@ function actor(
   return { body, animate, golden };
 }
 export function dust() {
-  const points = new Float32Array(3 * 220);
+  const points = new Float32Array(3 * (phone ? phoneParticles.embers : 220));
   for (let i = 0; i < points.length; i += 3) {
     points[i] = (Math.random() - 0.5) * 12;
     points[i + 1] = Math.random() * 5;
@@ -260,8 +259,24 @@ export function dust() {
 }
 
 // One HDR scene pass and a soft highlight filter. Preserve the transparent sky.
-export function Renderer({ game, low }: { game: Session; low: boolean }) {
-  const last = useRef("");
+export function Renderer({
+  game,
+  low,
+  hero,
+}: {
+  game: Session;
+  low: boolean;
+  hero: T.Group;
+}) {
+  const last = useRef({
+    frozen: false,
+    phase: game.phase,
+    paused: false,
+    low,
+    w: 0,
+    h: 0,
+  });
+  const warm = useRef({ hero: null as T.Group | null, low });
 
   const gl = useThree((s) => s.gl);
   const { target, quad, size } = useMemo(() => {
@@ -304,17 +319,45 @@ export function Renderer({ game, low }: { game: Session; low: boolean }) {
     // Leave the last frame on screen when only the HTML timer changes.
     const frozen =
       game.paused || game.phase === "quiz" || game.phase === "gameOver";
-    const key = frozen
-      ? [game.phase, game.paused, low, size.x, size.y].join("/")
-      : "";
-    if (frozen && last.current === key) return;
-    last.current = key;
-    if (low || "software" in gl) {
+    const frame = last.current;
+    if (
+      frozen &&
+      frame.frozen &&
+      frame.phase === game.phase &&
+      frame.paused === game.paused &&
+      frame.low === low &&
+      frame.w === size.x &&
+      frame.h === size.y
+    )
+      return;
+    frame.frozen = frozen;
+    frame.phase = game.phase;
+    frame.paused = game.paused;
+    frame.low = low;
+    frame.w = size.x;
+    frame.h = size.y;
+    if ("software" in gl) {
+      if (warm.current.hero !== hero) {
+        gl.compile(scene, camera);
+        warm.current.hero = hero;
+      }
       gl.render(scene, camera);
       return;
     }
-    target.setSize(size.x, size.y);
-    gl.setRenderTarget(target);
+    if (!low) {
+      target.setSize(size.x, size.y);
+      gl.setRenderTarget(target);
+    }
+    if (warm.current.hero !== hero || warm.current.low !== low) {
+      if (phone) warmScene(gl, scene, camera);
+      else gl.compile(scene, camera);
+      warm.current.hero = hero;
+      warm.current.low = low;
+    }
+    if (low) {
+      gl.render(scene, camera);
+      return;
+    }
     gl.render(scene, camera);
     gl.setRenderTarget(null);
     quad.render(gl);
