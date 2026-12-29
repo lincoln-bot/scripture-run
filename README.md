@@ -8,7 +8,9 @@ Use arrows, WASD or swipes. Space jumps. Down in midair drops into a slide. P, E
 
 Left and right always change lanes on the straight course.
 
-Run straight into the first barrel to try the quiz. Tap an option or press 1–4. A correct answer clears obstacles within 25 units, starts a 1.5-second countdown and grants two seconds of protection. A wrong answer, timeout or third crash ends the run. Score is one point per whole metre plus ten per coin.
+Run straight into the first barrel to try the quiz. Tap an option or press 1–4. A correct answer clears obstacles within 25 units, starts a 1.5-second countdown and grants two seconds of protection. A wrong answer, timeout or third crash ends the run. Base score is one point per whole metre plus ten per coin. Collect 9 consecutive shekels for 2× points and 18 for 3×. A miss resets the multiplier without taking back points.
+
+The sky shifts from morning to amber sunset at 500 m and torchlit night at 1,000 m, returning to morning at 1,500 m. Follow the glowing orbs during clear stretches. Shekel Magnet pulls in nearby coins for 8 seconds. Shield of Faith absorbs one hit within 10 seconds. The 2× Blessing doubles coins for 10 seconds, including magnetic pickups. Timers count running time only. Tune these values in `src/config.ts`.
 
 Tap the runner's name on the menu. Swipe or use arrows to preview each character. Unlocking a runner immediately spends banked coins and selects them. Returning to an unlocked runner is free. Each character has identical speed, timing and hitboxes.
 

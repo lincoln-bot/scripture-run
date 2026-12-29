@@ -63,6 +63,7 @@ export default defineConfig({
       includeAssets: [
         "favicon.svg",
         "icons/*.svg",
+        "art/stars.svg",
         "icon-*.png",
         "apple-touch-icon.png",
         "**/*.{woff,woff2,ttf,otf}",

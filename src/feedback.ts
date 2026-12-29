@@ -1,3 +1,4 @@
+import type { Run } from "./game";
 import * as T from "three";
 import { config as c } from "./config";
 export const reduceMotion = window.matchMedia(
@@ -27,12 +28,16 @@ function pool(gold: boolean) {
     }),
     items.length,
   );
+  const tint = new Float32Array(mesh.geometry.attributes.position.count * 3);
+  for (let i = 0; i < tint.length; i += 3) mesh.material.color.toArray(tint, i);
+  mesh.geometry.setAttribute("color", new T.BufferAttribute(tint, 3));
   mesh.frustumCulled = false;
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
   const m = new T.Object3D();
   let cursor = 0;
-  function fire(x: number, y: number) {
-    const count = gold ? 12 : 18;
+  function fire(x: number, y: number, count = gold ? 12 : 18) {
+    const scatter = count > 24;
+    const trail = count <= 4;
     for (let i = 0; i < count; i++) {
       const p = items[cursor++ % items.length];
       const a = (i * Math.PI * 2) / count;
@@ -44,6 +49,17 @@ function pool(gold: boolean) {
       p.vy = gold ? Math.sin(a) * 3.5 + 1.6 : 0.6 + Math.random() * 1.7;
       p.vz = gold ? Math.random() * 2 : Math.sin(a) * 1.6 + 3;
       p.r = (gold ? 0.055 : 0.125) * (1 + Math.random());
+      if (trail) {
+        p.vx *= 0.32;
+        p.vy *= 0.52;
+        p.vz += 2;
+        p.r *= 0.48;
+      }
+      if (scatter) {
+        p.vx *= 1.55;
+        p.vy = 1.4 + Math.sin(a) * 4.6;
+        p.r *= 1.32;
+      }
     }
   }
   function update(dt: number, reset: boolean) {
@@ -126,5 +142,31 @@ export function feedback() {
     const value = String(Math.floor(next));
     if (points.textContent !== value) points.textContent = value;
   }
-  return { sparks, dust, counters };
+  function badge(id: string, label: string) {
+    let last = -1,
+      el: HTMLElement | null = null;
+    return (value: number, multiplier = 0) => {
+      if (!el?.isConnected) {
+        el = document.getElementById(id);
+        last = -1;
+      }
+      if (!el || last === value) return;
+      last = value;
+      el.hidden = !value;
+      if (value)
+        el.textContent =
+          label + value + (multiplier ? " · " + multiplier + "×" : "s");
+    };
+  }
+  const chain = badge("chain", "✦ "),
+    magnet = badge("magnet", "Magnet "),
+    faith = badge("faith", "Shield "),
+    blessing = badge("blessing", "2× coins ");
+  function rewards(run: Run) {
+    chain(run.streak, run.multiplier);
+    magnet(Math.ceil(run.magnet));
+    faith(Math.ceil(run.faith));
+    blessing(Math.ceil(run.blessing));
+  }
+  return { sparks, dust, counters, rewards };
 }

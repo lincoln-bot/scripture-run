@@ -2,7 +2,12 @@ import { config as c } from "./config.ts";
 export type Action = "left" | "right" | "jump" | "slide";
 export const kinds = ["barrel", "cart", "arch", "banner", "pillar"] as const;
 export type Kind = (typeof kinds)[number];
+export const powers = ["magnet", "faith", "blessing"] as const;
+export type Power = (typeof powers)[number];
 export type Row = {
+  power: Power | null;
+  missed: number;
+  pulling: number;
   z: number;
   blocks: (Kind | null)[];
   trail: number;
@@ -21,24 +26,41 @@ const intro: (Kind | null)[][] = [
 // then alternates light and dense rows. Even dense rows have a walkable lane.
 export function generate(n: number, z = c.firstRow + n * c.rowSpacing): Row {
   return recycle(
-    { z, blocks: [null, null, null], coins: 0, arc: false, trail: 1 },
+    {
+      z,
+      power: null,
+      missed: 0,
+      pulling: 0,
+      blocks: [null, null, null],
+      coins: 0,
+      arc: false,
+      trail: 1,
+    },
     n,
     z,
   );
 }
 function recycle(row: Row, n: number, z: number) {
   row.z = z;
-  row.coins = 0;
+  row.coins = row.missed = row.pulling = 0;
+  row.power = null;
   const blocks = row.blocks;
   if (n < intro.length) {
     for (let i = 0; i < 3; i++) blocks[i] = intro[n][i];
     row.trail = n < 2 ? 1 : 0;
+    if (n === 2) row.power = "magnet";
     row.arc = n === 0 || n === 3;
     return row;
   }
   blocks.fill(null);
   const beat = (n - intro.length) % (c.busyRows + c.restRows);
 
+  // Alternate gifts on the open recovery rows. Each has a clear approach.
+  if (beat === 0)
+    row.power =
+      powers[
+        (1 + (n - intro.length) / (c.busyRows + c.restRows)) % powers.length
+      ];
   const open = Math.floor(Math.random() * 3);
   let trail = open;
   if (beat >= c.restRows) {
@@ -83,6 +105,22 @@ export class Run {
   rows = Array.from({ length: 6 }, (_, i) => generate(i));
   next = 6;
   farthest = this.rows[this.rows.length - 1].z;
+  streak = 0;
+  bonus = 0;
+  magnet = 0;
+  faith = 0;
+  blessing = 0;
+  activations = 0;
+  shatters = 0;
+  get multiplier() {
+    return Math.min(
+      c.maxMultiplier,
+      1 + Math.floor(this.streak / c.streakStep),
+    );
+  }
+  get score() {
+    return Math.floor(this.distance) + this.coins * c.coinPoints + this.bonus;
+  }
   pickupY = 0;
   landings = 0;
   jumps = 0;
@@ -145,9 +183,15 @@ export class Run {
       if (this.act(q.action) || (q.left -= dt) <= 0) this.queue.splice(i, 1);
       else i++;
     }
+    this.magnet = Math.max(0, this.magnet - dt);
+    this.faith = Math.max(0, this.faith - dt);
+    this.blessing = Math.max(0, this.blessing - dt);
     this.shield = Math.max(0, this.shield - dt);
     this.speed = Math.min(c.maxSpeed, this.speed + c.acceleration * dt);
+    const metres = Math.floor(this.distance);
     this.distance += this.speed * dt;
+    // Accrue only new points at the current multiplier. Missing a coin never erases score.
+    this.bonus += (Math.floor(this.distance) - metres) * (this.multiplier - 1);
     this.move = Math.max(0, this.move - dt);
     if (this.move < 1e-9) this.move = 0;
     const t = 1 - this.move / c.laneSeconds;
@@ -190,16 +234,42 @@ export class Run {
         recycle(row, this.next++, this.farthest);
         continue;
       }
-      if (Math.abs(this.x - (row.trail - 1) * c.lane) < c.pickup) {
+      const lateral = Math.abs(this.x - (row.trail - 1) * c.lane);
+      if (row.power && Math.abs(d) < c.powerReach && lateral < c.powerReach) {
+        if (row.power === "magnet") this.magnet = c.magnetSeconds;
+        else if (row.power === "faith") this.faith = c.faithSeconds;
+        else this.blessing = c.blessingSeconds;
+        this.activations++;
+        row.power = null;
+      }
+      if (d <= coinLead(row, 0) + c.magnetRange) {
         for (let j = 0; j < coinsPerRow; j++) {
-          if (row.coins & (1 << j)) continue;
-          const lead = coinLead(row, j);
-          if (Math.abs(d - lead) >= c.pickup) continue;
+          const bit = 1 << j;
+          if ((row.coins | row.missed) & bit) continue;
+          const lead = coinLead(row, j),
+            gap = d - lead;
+          if (gap > c.magnetRange) break;
+          if (gap <= -c.pickup) {
+            row.missed |= bit;
+            this.streak = 0;
+            continue;
+          }
+          // Once pulled into flight, a coin finishes travelling even if the timer ends.
+          if (this.magnet > 0) row.pulling |= bit;
+          if (gap >= c.pickup) continue;
           const lift = coinLift(row, lead);
-          if (lift > 0 && Math.abs(this.y - lift) > c.arcTolerance) continue;
-          row.coins |= 1 << j;
-          this.pickupY = lift + c.coinHeight;
-          this.coins++;
+          if (
+            !(row.pulling & bit) &&
+            (lateral >= c.pickup ||
+              (lift > 0 && Math.abs(this.y - lift) > c.arcTolerance))
+          )
+            continue;
+          row.coins |= bit;
+          this.pickupY = (row.pulling & bit ? this.y : lift) + c.coinHeight;
+          this.streak++;
+          const value = this.blessing > 0 ? 2 : 1;
+          this.coins += value;
+          this.bonus += (this.multiplier - 1) * c.coinPoints * value;
         }
       }
       if (this.shield > 0 || Math.abs(d) > c.hitDepth) continue;
@@ -211,8 +281,13 @@ export class Run {
           (k === "cart" || k === "barrel"
             ? this.y < c.clearance
             : this.slide <= 0 || this.y > 0.1)
-        )
-          this.hit = k;
+        ) {
+          if (this.faith > 0) {
+            this.faith = 0;
+            this.shatters++;
+            row.blocks[l] = null;
+          } else this.hit = k;
+        }
       }
     }
   }

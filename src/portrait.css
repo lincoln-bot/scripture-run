@@ -400,3 +400,89 @@ main[data-phase="quiz"][data-paused="false"] .song-toast,
 main[data-phase="gameOver"] .song-toast {
   display: none;
 }
+
+/* Two composited sky layers behind the transparent WebGL canvas. */
+.sky {
+  background:
+    radial-gradient(
+      circle at 68% 22%,
+      #fffad5 0 3.4dvh,
+      #fff1a88a 3.6dvh,
+      transparent 19dvh
+    ),
+    linear-gradient(#77aeca, #f8c68d 24%, #ffe7ac 40%, #edaa66);
+}
+.sky .dusk,
+.sky .night {
+  position: absolute;
+  inset: 0;
+}
+.sky .dusk {
+  opacity: var(--dusk, 0);
+  background:
+    radial-gradient(
+      circle at 68% 22%,
+      #ffeb98 0 4dvh,
+      #ffac5477 4.2dvh,
+      transparent 18dvh
+    ),
+    linear-gradient(#683f77, #d85758 14%, #ff8d48 26%, #ffc485 42%);
+}
+.sky .night {
+  opacity: var(--night, 0);
+  background:
+    radial-gradient(
+      circle at 70% 16%,
+      #ffffe5 0 2.7dvh,
+      #c5daff55 2.85dvh,
+      transparent 11dvh
+    ),
+    url("/art/stars.svg") repeat,
+    linear-gradient(#0b1339, #212756 16%, #534583 33%, #996482 50%);
+}
+.sky:before,
+.sky:after {
+  background: color-mix(in srgb, #d98961, #292554 calc(var(--night, 0) * 100%));
+}
+.sky:before {
+  z-index: 0;
+}
+.reward-strip {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 99px);
+  left: max(3%, env(safe-area-inset-left));
+  pointer-events: none;
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.reward-strip span {
+  padding: 3px 10px;
+  background: #251528e8;
+  color: #ffdf8d;
+  border: 1px solid currentColor;
+  border-radius: 20px;
+  box-shadow: 0 2px 4px #26132542;
+}
+.reward-strip #magnet {
+  color: #8bfaff;
+}
+.reward-strip #blessing {
+  color: #f0c5ff;
+}
+.reward-strip #faith {
+  color: #ffdc78;
+}
+@media (orientation: portrait), (max-height: 540px) {
+  .reward-strip {
+    top: calc(env(safe-area-inset-top) + 76px);
+    font-size: 14px;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .reward-strip span {
+    padding: 2px 8px;
+  }
+}

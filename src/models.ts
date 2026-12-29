@@ -16,7 +16,7 @@ const gold = "#ffba38",
   jade = "#087779",
   sand = "#e3a075",
   cream = "#ffdb98";
-function batch(
+export function batch(
   surface: T.MeshBasicMaterial | T.MeshStandardMaterial = material,
   repeat = 0,
 ) {

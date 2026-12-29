@@ -42,4 +42,5 @@ export function shadeStreet(root: T.Group) {
       );
     }
   });
+  return Array.from(materials.values());
 }

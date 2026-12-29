@@ -118,7 +118,17 @@ class AudioEngine {
     }
   }
   effect(
-    name: "coin" | "slide" | "jump" | "trip" | "wrong" | "correct" | "caught",
+    name:
+      | "coin"
+      | "slide"
+      | "jump"
+      | "trip"
+      | "wrong"
+      | "correct"
+      | "caught"
+      | "power"
+      | "shatter",
+    streak = 1,
   ) {
     const ctx = this.ctx;
     if (this.muted) return;
@@ -147,9 +157,19 @@ class AudioEngine {
       oscillator.stop(t + duration);
     };
     switch (name) {
-      case "coin":
-        tone(1130, 1190, 0.14, 0.13);
-        tone(1760, 1780, 0.22, 0.1, 0.048);
+      case "coin": {
+        const pitch = 2 ** (Math.min(24, Math.max(0, streak - 1)) / 48);
+        tone(1020 * pitch, 1080 * pitch, 0.115, 0.095);
+        tone(1530 * pitch, 1620 * pitch, 0.18, 0.052, 0.038);
+        break;
+      }
+      case "power":
+        tone(510, 1020, 0.27, 0.12);
+        tone(765, 1530, 0.33, 0.085, 0.065);
+        break;
+      case "shatter":
+        tone(1540, 510, 0.19, 0.14, 0, "triangle");
+        tone(2010, 890, 0.26, 0.08, 0.035);
         break;
       case "jump":
         tone(275, 998, 0.34, 0.16, 0, "triangle");

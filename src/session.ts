@@ -113,7 +113,7 @@ export class Session {
     return true;
   }
   get score() {
-    return Math.floor(this.run.distance) + this.run.coins * c.coinPoints;
+    return this.run.score;
   }
   get saved() {
     return this.question?.correctIndex === this.selected;

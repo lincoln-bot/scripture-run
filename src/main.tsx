@@ -22,6 +22,7 @@ import { bindSwipes } from "./swipe";
 import { passProgress } from "./pass";
 import { pursuit } from "./pursuit";
 import { Session } from "./session";
+import { atmosphere, orbPool } from "./atmosphere";
 import { shadeStreet } from "./mobile";
 import { softwareRenderer } from "./compat";
 const android = /Android/i.test(navigator.userAgent);
@@ -59,12 +60,17 @@ function createRenderer(options: T.WebGLRendererParameters) {
 }
 const diagnostics = new URLSearchParams(location.search).get("perf") === "1";
 const useGame = create(() => ({ revision: 0 }));
+function buzz(duration: number) {
+  if (android && navigator.vibrate && !document.hidden)
+    navigator.vibrate(duration);
+}
 const game = new Session(
   {
     getItem: (key) => localStorage.getItem(key),
     setItem: (key, value) => localStorage.setItem(key, value),
   },
   (name) => {
+    if (name === "trip") buzz(c.tripBuzz);
     sound.effect(name);
     window.dispatchEvent(new Event(name));
   },
@@ -147,12 +153,17 @@ function world({
     path.root.add(group);
     return { group, props };
   });
-  if (compact && !software) shadeStreet(path.root);
+  const baked = compact && !software ? shadeStreet(path.root) : [];
+  const sky = atmosphere(compact, software, baked),
+    orbs = orbPool(software);
+  scene.add(sky.root, orbs.root);
   scene.add(shadow, chaserShadow);
   return {
     scene,
     shadow,
     chaserShadow,
+    sky,
+    orbs,
     path,
     rows,
     motes,
@@ -189,6 +200,8 @@ function Course({
     scene,
     shadow,
     chaserShadow,
+    sky,
+    orbs,
     path,
     rows,
     motes,
@@ -204,6 +217,10 @@ function Course({
     onReady(true);
   }, 2);
   const cam = useRef<T.PerspectiveCamera>(null!);
+  const sun = useRef<T.DirectionalLight>(null!),
+    rim = useRef<T.DirectionalLight>(null!),
+    ambient = useRef<T.HemisphereLight>(null!),
+    fog = useRef<T.Fog>(null!);
   useFrame(({ gl, size, setDpr, viewport }) => {
     const now = performance.now();
     const elapsed = Math.max(0, (now - previous) / 1000);
@@ -211,6 +228,10 @@ function Course({
     if (document.hidden || game.paused) return;
     const dt = Math.min(0.05, elapsed);
     const before = game.run;
+    const prevPhase = game.phase;
+    const activations = before.activations,
+      shatters = before.shatters,
+      step = Math.floor(before.distance / c.footSpacing);
     const landings = before.landings,
       coins = before.coins,
       jumps = before.jumps,
@@ -270,7 +291,12 @@ function Course({
     }
 
     game.advance(game.active ? dt : elapsed);
-    if (before.coins > coins) sound.effect("coin");
+    if (before.coins > coins) sound.effect("coin", before.streak);
+    if (before.activations !== activations) {
+      sound.effect("power");
+      buzz(c.powerBuzz);
+    }
+    if (before.shatters !== shatters) sound.effect("shatter");
     if (before.jumps !== jumps) sound.effect("jump");
     if (before.slide > slide) sound.effect("slide");
 
@@ -289,9 +315,17 @@ function Course({
     const calm = reduceMotion.matches;
     fx.counters(game.score, picked, dt, active);
     path.update(d);
+    sky.update(d, fog.current, sun.current, ambient.current, rim.current, calm);
+    if (active) fx.rewards(run);
+    const stride = Math.floor(d / c.footSpacing);
     if (!calm) {
       if (before.landings !== landings) fx.dust.fire(run.x, 0.06);
       if (picked) fx.sparks.fire(run.x, run.pickupY);
+      if (active && stride !== step && run.y === 0 && !run.slide)
+        fx.dust.fire(run.x + (stride % 2 ? 0.14 : -0.14), 0.09, low ? 2 : 4);
+      if (before.activations !== activations) fx.sparks.fire(run.x, 1, 20);
+      if (before.shatters !== shatters || (active && prevPhase === "countdown"))
+        fx.sparks.fire(run.x, 1.04, 36);
     }
     fx.dust.update(dt, reset);
     fx.sparks.update(dt, reset);
@@ -383,10 +417,13 @@ function Course({
     camera.updateProjectionMatrix();
 
     tokens.count = 0;
+    orbs.reset();
     for (let i = 0; i < rows.length; i++) {
       const { group, props } = rows[i];
       const row = run.rows[i];
       const gap = d - row.z;
+      if (row.power && gap < c.powerReach && gap > (art.compact ? -43 : -63))
+        orbs.place(row.power, (row.trail - 1) * c.lane, gap, d, calm);
       // Retract the solid obstacles through the pavement immediately after
       // clearance. Limit foreground travel independently of running speed.
       const progress = passProgress(gap, run.speed);
@@ -405,10 +442,17 @@ function Course({
         if (row.coins & (1 << j) || z < (art.compact ? -43 : -63)) continue;
         const scale = 1 - passProgress(z, run.speed, c.pickup);
         if (!scale) continue;
+        const pull =
+          row.pulling & (1 << j)
+            ? T.MathUtils.smoothstep(z, -c.magnetRange, -c.pickup)
+            : 0;
         transform.scale.setScalar(scale);
         transform.position.set(
-          (row.trail - 1) * c.lane,
-          c.coinHeight + coinLift(row, lead) + 0.052 * Math.sin(time * 3 + j),
+          T.MathUtils.lerp((row.trail - 1) * c.lane, run.x, pull),
+          c.coinHeight +
+            T.MathUtils.lerp(coinLift(row, lead), run.y, pull) +
+            pull * (1 - pull) * 1.8 +
+            0.052 * Math.sin(time * 3 + j),
           Math.min(z, c.pickup),
         );
         transform.rotation.y = time * 3.4 + j * 0.36;
@@ -571,9 +615,14 @@ function Course({
   return (
     <>
       <PerspectiveCamera ref={cam} makeDefault near={0.08} far={95} />
-      <fog attach="fog" args={["#ffb377", 11, art.compact ? 47 : 74]} />
-      <hemisphereLight args={["#ffece5", "#ffb482", 1.63]} />
+      <fog
+        ref={fog}
+        attach="fog"
+        args={["#ffb377", 11, art.compact ? 47 : 74]}
+      />
+      <hemisphereLight ref={ambient} args={["#ffece5", "#ffb482", 1.63]} />
       <directionalLight
+        ref={sun}
         castShadow={!mobile && !low}
         shadow-mapSize={[1024, 1024]}
         shadow-bias={-0.00035}
@@ -589,6 +638,7 @@ function Course({
         intensity={3.12}
       />
       <directionalLight
+        ref={rim}
         position={[-6, 4, 4]}
         intensity={1.12}
         color="#ffe4d9"
@@ -744,7 +794,14 @@ function App() {
       data-paused={paused}
       className="fixed inset-0 overflow-hidden select-none"
     >
-      <div className={preview ? "studio" : "sky"} />
+      <div
+        id="day-sky"
+        className={preview ? "studio" : "sky"}
+        aria-hidden="true"
+      >
+        <div className="dusk" />
+        <div className="night" />
+      </div>
       <Canvas
         shadows={mobile || low ? false : "percentage"}
         className="game-canvas"
@@ -877,6 +934,14 @@ function App() {
         )}
       </header>
       <div role="status" className="song-toast" id="song-toast" hidden />
+      {playing && (
+        <div className="reward-strip">
+          <span id="chain" hidden />
+          <span id="magnet" hidden />
+          <span id="faith" hidden />
+          <span id="blessing" hidden />
+        </div>
+      )}
       {diagnostics && playing && <output id="performance">fps …</output>}
       {playing && (
         <div id="shield" hidden={run.shield <= 0} className="notice">
