@@ -45,6 +45,15 @@ export function GameOverModal({ game }: { game: Session }) {
     const id = setTimeout(() => notify(""), 4200);
     return () => clearTimeout(id);
   }, [notice]);
+  const url = window.location.origin;
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(url);
+      notify("Link copied! Paste it into your WhatsApp caption or Status.");
+    } catch {
+      window.prompt("Copy the Scripture Run link", url);
+    }
+  }
   async function share() {
     if (!card || busy) return;
     setBusy(true);
@@ -56,8 +65,9 @@ export function GameOverModal({ game }: { game: Session }) {
         if (navigator.share && navigator.canShare?.({ files })) {
           await navigator.share({
             files,
-            title: "Covenant Run High Score",
+            title: "Scripture Run High Score",
             text,
+            url,
           });
           return;
         }
@@ -71,7 +81,7 @@ export function GameOverModal({ game }: { game: Session }) {
       link.click();
       link.remove();
       try {
-        await navigator.clipboard.writeText(text);
+        await navigator.clipboard.writeText(text + "\n" + url);
         notify("Score card saved & link copied! Ready to post.");
       } catch {
         notify(
@@ -126,14 +136,19 @@ export function GameOverModal({ game }: { game: Session }) {
               {stats.isNewRecord && <small>★ New high score ★</small>}
               <span>📲 Share Score to WhatsApp / Status</span>
             </button>
-            <button
-              className="preview-card"
-              disabled={!card}
-              onClick={() => dialog.current?.showModal()}
-            >
-              {card && <img src={card.url} alt="" width="22" height="39" />}
-              Preview Card
-            </button>
+            <div className="share-tools">
+              <button
+                className="preview-card"
+                disabled={!card}
+                onClick={() => dialog.current?.showModal()}
+              >
+                {card && <img src={card.url} alt="" width="22" height="39" />}
+                Preview Card
+              </button>
+              <button className="copy-link" onClick={copyLink}>
+                Copy Play Link
+              </button>
+            </div>
             <dialog
               ref={dialog}
               className="share-dialog"
@@ -144,10 +159,18 @@ export function GameOverModal({ game }: { game: Session }) {
               onKeyDown={(e) => e.stopPropagation()}
             >
               {card && (
-                <img
-                  src={card.url}
-                  alt={`${stats.hero.name}, ${stats.score} points, ${Math.floor(stats.distance)} metres, ${stats.coins} shekels, ${stats.revives} revives`}
-                />
+                <div className="card-image">
+                  <img
+                    src={card.url}
+                    alt={`${stats.hero.name}, ${stats.score} points, ${Math.floor(stats.distance)} metres, ${stats.coins} shekels, ${stats.revives} revives`}
+                  />
+                  <a
+                    href={url}
+                    target="_blank"
+                    rel="noopener"
+                    aria-label="Play Scripture Run in a new tab"
+                  />
+                </div>
               )}
               <button onClick={() => dialog.current?.close()}>
                 Close Preview

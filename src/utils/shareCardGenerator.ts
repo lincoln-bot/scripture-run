@@ -1,3 +1,4 @@
+import { encode } from "uqr";
 import type { Runner } from "../roster";
 
 export interface CardStats {
@@ -20,7 +21,7 @@ const colors: Record<Runner["name"], string> = {
 };
 const format = (n: number) => Math.floor(n).toLocaleString("en-US");
 export function challenge(s: CardStats) {
-  return `I just scored ${format(s.score)} points (${format(s.distance)}m) in Covenant Run! Can you beat my record? Play here: ${window.location.origin}`;
+  return `I just scored ${format(s.score)} points (${format(s.distance)}m) in Scripture Run! Can you beat my record? Play here:`;
 }
 
 // Everything is drawn locally, including the ribbon icons (emoji fonts vary on Android).
@@ -162,7 +163,7 @@ export async function generateShareCard(s: CardStats): Promise<File> {
   g.shadowColor = "#200722ab";
   g.shadowOffsetY = 7;
   g.shadowBlur = 9;
-  text("COVENANT RUN", 251, 94, ivory, 540, 950, true);
+  text("SCRIPTURE RUN", 251, 94, ivory, 540, 950, true);
   g.shadowColor = "transparent";
   path("M25 344 H1055 L1019 396 L1055 450 H25 L61 396Z", "#c85b27");
   box(98, 306, 884, 112, metal, 9);
@@ -210,11 +211,23 @@ export async function generateShareCard(s: CardStats): Promise<File> {
   ["DISTANCE", "GOLD SHEKELS", "SCRIPTURE REVIVES"].forEach((v, i) =>
     text(v, 1461, 37, gold, 210 + i * 330, 300),
   );
-  box(64, 1550, 952, 281, gold, 80);
-  box(68, 1554, 944, 273, gradient(1550, 1830, "#6c321f", "#35182a"), 77);
-  text("Can you beat my score?", 1643, 71, ivory);
-  text("Play free on your phone:", 1706, 44, "#ffd5ac");
-  text(window.location.origin, 1780, 57, gold, 540, 852);
+  box(54, 1520, 972, 322, gold, 62);
+  box(58, 1524, 964, 314, gradient(1520, 1842, "#6c321f", "#35182a"), 58);
+  text("Can you beat my score?", 1622, 62, ivory, 392, 604);
+  text("Scan to play for free", 1696, 48, "#ffd5ac", 392, 604);
+  text(window.location.origin, 1770, 49, gold, 392, 604);
+  // Integer modules and a four-module quiet zone survive image rescaling.
+  const qr = encode(window.location.origin, { ecc: "Q", border: 4 });
+  const unit = Math.floor(270 / qr.size);
+  const left = 860 - Math.floor((qr.size * unit) / 2),
+    top = 1681 - Math.floor((qr.size * unit) / 2);
+  box(722, 1543, 276, 276, "#fff", 20);
+  g.fillStyle = ink;
+  qr.data.forEach((row, y) =>
+    row.forEach((dark, x) => {
+      if (dark) g.fillRect(left + x * unit, top + y * unit, unit, unit);
+    }),
+  );
   const blob = await new Promise<Blob>((resolve, reject) =>
     canvas.toBlob(
       (b) => (b ? resolve(b) : reject(Error("PNG export failed"))),
@@ -222,5 +235,5 @@ export async function generateShareCard(s: CardStats): Promise<File> {
     ),
   );
   canvas.width = canvas.height = 0;
-  return new File([blob], "covenant-run-score.png", { type: "image/png" });
+  return new File([blob], "scripture-run-score.png", { type: "image/png" });
 }

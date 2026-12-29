@@ -27,7 +27,16 @@ try {
       .evaluate((img) => [img.naturalWidth, img.naturalHeight]),
     [1080, 1920],
   );
+  assert.equal(
+    await p.locator("dialog a").getAttribute("href"),
+    new URL(url).origin,
+  );
   await p.locator("dialog button").tap();
+  await p.locator(".copy-link").tap();
+  assert.equal(
+    await p.evaluate(() => navigator.clipboard.readText()),
+    new URL(url).origin,
+  );
   await p.evaluate(() =>
     Object.defineProperty(navigator, "canShare", {
       value: () => false,
@@ -37,25 +46,27 @@ try {
   const download = p.waitForEvent("download");
   await share.tap();
   const file = await download;
-  assert.equal(file.suggestedFilename(), "covenant-run-score.png");
+  assert.equal(file.suggestedFilename(), "scripture-run-score.png");
   await file.saveAs("/tmp/score.png");
   await p.getByText("Score card saved & link copied! Ready to post.").waitFor();
   const text = await p.evaluate(() => navigator.clipboard.readText());
+  assert.match(text, /in Scripture Run!/);
   assert.ok(text.endsWith(new URL(url).origin));
   await p.evaluate(() => {
     Object.defineProperty(navigator, "canShare", {
       value: ({ files }) => files.length === 1 && files[0].type === "image/png",
       configurable: true,
     });
-    navigator.share = async ({ files, title, text }) => {
-      window.sent = [files[0].name, title, text];
+    navigator.share = async ({ files, title, text, url }) => {
+      window.sent = [files[0].name, title, text, url];
     };
   });
   await share.tap();
   assert.deepEqual(await p.evaluate(() => window.sent), [
     file.suggestedFilename(),
-    "Covenant Run High Score",
-    text,
+    "Scripture Run High Score",
+    text.split("\n")[0],
+    new URL(url).origin,
   ]);
   await p.evaluate(
     () =>

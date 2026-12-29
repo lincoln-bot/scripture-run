@@ -594,3 +594,31 @@ main[data-phase="gameOver"] .song-toast {
     margin: 3px auto;
   }
 }
+.share-tools {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 5px auto 9px;
+  font-size: clamp(16px, 4.6vw, 19px);
+}
+.share-tools button {
+  margin: 0;
+  padding: 0 10px;
+  min-height: 48px;
+  color: #ffdc99;
+}
+.share-tools .copy-link {
+  border-left: 1px solid #996145;
+}
+.card-image {
+  position: relative;
+}
+.card-image a {
+  position: absolute;
+  inset: 79% 5% 4% 5%;
+  border-radius: 18px;
+}
+.card-image a:focus-visible,
+.card-image a:hover {
+  outline: 2px solid #fff;
+}
