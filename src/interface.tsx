@@ -1,3 +1,4 @@
+import { questFor, signatures } from "./data/characters";
 import { useRef, useEffect } from "react";
 import { remember, sound } from "./sound";
 import { runners, type Runner } from "./roster";
@@ -58,6 +59,7 @@ export function Gallery({
         : "smooth",
     });
   }, [runner]);
+  const quest = questFor(runner.name);
   const owned = game.unlocked.has(runner.name),
     short = runner.cost - game.bank;
   return (
@@ -67,7 +69,8 @@ export function Gallery({
         <h1>{runner.name}</h1>
         <div className="pursuit">Chased by {runner.chaser}</div>
         <div className="roster-index">
-          {runners.indexOf(runner) + 1} / {runners.length}
+          {runners.indexOf(runner) + 1} / {runners.length} ·{" "}
+          {signatures[runner.name][0]}
         </div>
       </div>
       <button
@@ -106,7 +109,7 @@ export function Gallery({
         </div>
         <button
           className="start selectRunner"
-          disabled={!owned && short > 0}
+          disabled={!owned && (!!quest || short > 0)}
           onClick={() => {
             if (game.choose(runner.name)) close();
           }}
@@ -118,6 +121,11 @@ export function Gallery({
               ) : (
                 "Select runner"
               )
+            ) : quest ? (
+              <>
+                <Icon name="lock" /> Quest ·{" "}
+                {Math.floor(game.progress[quest[0]])}/{quest[1]}
+              </>
             ) : (
               <>
                 <Icon name="lock" />
@@ -129,10 +137,12 @@ export function Gallery({
         </button>
         <div className="needed">
           {owned
-            ? "Unlocked"
-            : short > 0
-              ? short + " more coins needed"
-              : "Unlock and select this runner"}
+            ? signatures[runner.name][1]
+            : quest
+              ? quest[2]
+              : short > 0
+                ? short + " more coins needed"
+                : "Unlock and select this runner"}
         </div>
       </footer>
     </section>

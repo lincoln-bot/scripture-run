@@ -74,5 +74,9 @@ export const config = {
   footSpacing: 3.2,
   powerBuzz: 25,
   tripBuzz: 65,
+  chargeCoins: 25,
+  surgeInterval: 1000,
+  surgeSeconds: 8,
+  scrollInterval: 600,
   step: 1 / 120,
 };

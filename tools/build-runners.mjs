@@ -22,12 +22,25 @@ for (const name of [
   "Elijah",
   "Esther",
   "Paul",
+  "Joshua",
+  "Deborah",
+  "Peter",
+  "Gideon",
   "Royal",
   "Palace",
   "Centurion",
 ]) {
+  const joshua = name === "Joshua",
+    deborah = name === "Deborah",
+    peter = name === "Peter",
+    gideon = name === "Gideon";
+  if (
+    process.argv.includes("--quests") &&
+    !(joshua || deborah || peter || gideon)
+  )
+    continue;
   const moses = name === "Moses",
-    esther = name === "Esther",
+    esther = name === "Esther" || deborah,
     elijah = name === "Elijah",
     paul = name === "Paul",
     royal = name === "Royal",
@@ -39,7 +52,7 @@ for (const name of [
     strong = name === "Samson",
     court = name === "Daniel" || moses || esther || paul,
     giant = name === "Goliath" || guard,
-    sea = name === "Jonah";
+    sea = name === "Jonah" || peter;
   const skin = strong
       ? "#ae6035"
       : court
@@ -47,54 +60,78 @@ for (const name of [
         : giant
           ? "#934325"
           : "#c87842",
-    hair = moses
-      ? "#e6dfd2"
-      : paul
-        ? "#554742"
-        : elijah
-          ? "#552217"
-          : esther
-            ? "#261523"
-            : court
-              ? "#80533a"
-              : strong
-                ? "#381e18"
-                : "#41251d",
-    cloth = moses
-      ? "#eddec4"
-      : esther
-        ? "#d34474"
-        : elijah
-          ? "#ac3911"
-          : paul
-            ? "#efe5c2"
-            : roman
-              ? "#b21a19"
-              : palace
-                ? "#6b268c"
-                : royal
-                  ? "#883525"
-                  : boy
-                    ? "#308977"
-                    : court
-                      ? "#b98956"
-                      : strong
-                        ? "#92505a"
-                        : sea
-                          ? "#1f787b"
-                          : "#294160",
+    hair = peter
+      ? "#a2a0a0"
+      : deborah
+        ? "#492316"
+        : gideon
+          ? "#a3441b"
+          : moses
+            ? "#e6dfd2"
+            : paul
+              ? "#554742"
+              : elijah
+                ? "#552217"
+                : esther
+                  ? "#261523"
+                  : court
+                    ? "#80533a"
+                    : strong
+                      ? "#381e18"
+                      : "#41251d",
+    cloth = joshua
+      ? "#126250"
+      : deborah
+        ? "#fff0ae"
+        : gideon
+          ? "#a1261c"
+          : peter
+            ? "#135699"
+            : moses
+              ? "#eddec4"
+              : esther
+                ? "#d34474"
+                : elijah
+                  ? "#ac3911"
+                  : paul
+                    ? "#efe5c2"
+                    : roman
+                      ? "#b21a19"
+                      : palace
+                        ? "#6b268c"
+                        : royal
+                          ? "#883525"
+                          : boy
+                            ? "#308977"
+                            : court
+                              ? "#b98956"
+                              : strong
+                                ? "#92505a"
+                                : sea
+                                  ? "#1f787b"
+                                  : "#294160",
     trim = boy ? "#9acb94" : strong ? "#d19975" : "#f7be60",
-    coat = moses
-      ? "#9b3124"
-      : esther
-        ? "#712080"
-        : paul
-          ? "#174b80"
-          : "#405888",
+    coat = deborah
+      ? "#047b7e"
+      : moses
+        ? "#9b3124"
+        : esther
+          ? "#712080"
+          : paul
+            ? "#174b80"
+            : "#405888",
     leather = "#65331d",
     gold = "#edaa43",
     ink = "#28151b",
-    band = boy ? "#254e9b" : sea ? "#f3d297" : giant ? gold : cloth;
+    band = peter
+      ? "#ec9d36"
+      : boy
+        ? "#254e9b"
+        : sea
+          ? "#f3d297"
+          : giant
+            ? gold
+            : cloth;
   const bulk = strong || giant ? 1.26 : 1;
   const bones = [],
     P = [],
@@ -567,7 +604,63 @@ for (const name of [
         ]);
   }
 
-  if (esther) {
+  if (joshua || gideon || deborah || peter) {
+    const accent = joshua
+      ? "#e6ad50"
+      : deborah
+        ? "#129898"
+        : peter
+          ? "#eac798"
+          : "#ffc447";
+    stripe(spine, accent, 0, 0, 1.014, 0.235, 0.171, 0.072, 16);
+    for (const side of [-1, 1]) {
+      strand(spine, accent, [
+        [side * 0.13, 1, 0.14, 0.025],
+        [side * 0.14, 1.28, 0.16, 0.032],
+        [side * 0.18, 1.42, 0.108, 0.046],
+        [side * 0.09, 1.46, 0.065, 0.038],
+      ]);
+    }
+    if (joshua || gideon || deborah) {
+      stripe(head, accent, 0, 0.012, 1.705, 0.226, 0.225, 0.079, 24);
+      stripe(head, gold, 0, 0.012, 1.738, 0.227, 0.226, 0.014, 24);
+      stripe(head, gold, 0, -0.22, 1.688, 0.035, 0.017, 0.069, 8);
+    }
+    if (joshua) {
+      for (let i = 0; i < 4; i++)
+        stripe(
+          spine,
+          i % 2 ? gold : "#76442b",
+          0,
+          0,
+          1.112 + i * 0.075,
+          0.244 + i * 0.015,
+          0.17,
+          0.068,
+          14,
+        );
+    }
+    if (gideon) {
+      strand(spine, leather, [
+        [-0.15, 0.99, 0.17, 0.023],
+        [0.22, 1.55, 0.21, 0.027],
+      ]);
+      strand(spine, "#ff942e", [
+        [0.22, 1.55, 0.21, 0.053],
+        [0.24, 1.67, 0.23, 0.071],
+        [0.28, 1.79, 0.2, 0.004],
+      ]);
+    }
+    if (deborah) {
+      for (const side of [-1, 1])
+        strand(locks, "#15ab9f", [
+          [side * 0.13, 1.29, 0.18, 0.04],
+          [side * 0.18, 1.57, 0.18, 0.07],
+          [0, 1.84, 0.1, 0.06],
+        ]);
+    }
+  }
+  if (esther && !deborah) {
     // Circlet with pointed gold leaves and inset turquoise stones.
     stripe(head, gold, 0, 0.012, 1.702, 0.228, 0.226, 0.058, 24);
     for (let i = 0; i < 10; i++) {

@@ -6,13 +6,28 @@ import type { Action } from "./game";
 export function bindSwipes(
   surface: HTMLElement,
   send: (action: Action) => void,
+  doubleTap?: () => void,
 ) {
   let finger: number | null = null,
     pointer: number | null = null,
     x = 0,
     y = 0,
     locked = false;
+  let last = -Infinity,
+    pressed = 0;
+  function release(cancelled: boolean) {
+    const now = performance.now();
+    if (cancelled || locked || now - pressed > 250) {
+      last = -Infinity;
+      return;
+    }
+    if (now - last <= 330) {
+      last = -Infinity;
+      doubleTap?.();
+    } else last = now;
+  }
   function start(a: number, b: number) {
+    pressed = performance.now();
     x = a;
     y = b;
     locked = false;
@@ -61,7 +76,10 @@ export function bindSwipes(
   }
   function end(e: TouchEvent) {
     for (let i = 0; i < e.changedTouches.length; i++)
-      if (e.changedTouches[i].identifier === finger) finger = null;
+      if (e.changedTouches[i].identifier === finger) {
+        finger = null;
+        release(e.type === "touchcancel");
+      }
   }
   function mouseDown(e: PointerEvent) {
     if (
@@ -80,10 +98,14 @@ export function bindSwipes(
     if (e.pointerId === pointer) move(e.clientX, e.clientY);
   }
   function mouseEnd(e: PointerEvent) {
-    if (e.pointerId === pointer) pointer = null;
+    if (e.pointerId === pointer) {
+      pointer = null;
+      release(e.type === "pointercancel");
+    }
   }
   function reset() {
     finger = pointer = null;
+    last = -Infinity;
   }
   surface.addEventListener("touchstart", down, { passive: false });
   surface.addEventListener("touchmove", drag, { passive: false });

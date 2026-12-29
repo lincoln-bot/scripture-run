@@ -16,7 +16,7 @@ Rolling barrels settle into their target lane before impact. Run onto a golden r
 
 Follow the glowing orbs during clear stretches. Shekel Magnet pulls in nearby coins for 8 seconds. Shield of Faith absorbs one hit within 10 seconds. The 2× Blessing doubles coins for 10 seconds, including magnetic pickups. Timers count running time only. Tune these values in `src/config.ts`.
 
-Tap the runner's name on the menu. Swipe or use arrows to preview each character. Unlocking a runner immediately spends banked coins and selects them. Returning to an unlocked runner is free. Each character has identical speed, timing and hitboxes.
+Tap the runner's name on the menu. Swipe or use arrows to preview each character. A purchase spends banked coins and selects the runner. Quest unlocks are free and progress carries between runs on this device. All heroes share the same base speed, timing and hitboxes.
 
 | Runner | Cost | Pursuit |
 |---|---:|---|
@@ -28,6 +28,20 @@ Tap the runner's name on the menu. Swipe or use arrows to preview each character
 | Elijah | 2,500 | Ahab’s Royal Guards |
 | Esther | 3,000 | Haman’s Palace Guards |
 | Paul | 4,000 | Roman Centurions |
+| Joshua | 3,500 | Jericho Guards |
+| Deborah | 15 correct quiz answers | Sisera’s Chariots |
+| Peter | 1,000 cumulative metres in the Red Sea | Storm Wave |
+| Gideon | 3 Gideon Torches | Midianite Guards |
+
+## Faith and chaser surges
+
+Collect 25 individual coins to fill Faith. Tap the illuminated meter, double-tap the play surface or press **F**. The gallery describes the selected power. Powers last five seconds of play, except Deborah’s six-second slowdown. Charging resumes after the power ends. Bonus payouts do not fill the meter.
+
+Follow the coin trail to collect floating scrolls. Each awards 100 shekels and a verse. Three lifetime scrolls unlock a violet trim for the meter. Every kilometre the chaser closes in for eight seconds. Avoid the red strips and survive without tripping to earn 500 shekels. The shield can save a surge. A quiz revive cannot recover its bonus.
+
+Quest counters use local storage under `scripture.quests`. Before deploying over an existing eight-hero Supabase project, apply `SUPABASE_HEROES.sql` to extend the leaderboard hero check. Fresh installations can use `SUPABASE_SETUP.sql` directly.
+
+Run `URL=http://localhost:3921 node check-faith.mjs` against a Vite development server. It stages powers and a surge in an isolated browser tab.
 
 ## Audio
 
@@ -79,7 +93,7 @@ Start `npm run preview -- --port 3000`. Each script uses an isolated Chromium se
 - `SHARP=1 RUNNERS=David node check-poses.mjs` checks both speeds and directions, including swipes at a T, on the development server at port 3553.
 - `URL=http://localhost:3000 node check-android.mjs` uses Pixel 5 emulation. Set `NOGL=1` to exercise the software renderer.
 - `CAPTURE=1 node check-poses.mjs` checks portrait and landscape captures. It uses the development server on port 3553.
-- `node check-poses.mjs` checks all eight pairs with controlled clock steps against a Vite **development** server on port 3553. It intercepts modules only inside the test browser.
+- `node check-poses.mjs` checks all twelve pairs with controlled clock steps against a Vite **development** server on port 3553. It intercepts modules only inside the test browser.
 - `node check-pace.mjs` jumps the first barrel, slides under the banner and dodges left through 60 metres.
 - On a production preview at port 3554, `node check-expansion.mjs` checks all purchases, chasers and saved selections. `node check-music.mjs` checks the four-track mix, fades, pause and quiz volume.
 - `node check-roster.mjs` uses a temporary 3,000-coin test balance to check purchases, selections, audio and reloads.

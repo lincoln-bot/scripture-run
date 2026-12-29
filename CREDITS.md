@@ -2,7 +2,7 @@
 
 ## Characters and animation
 
-David, Samson, Daniel, Jonah, Moses, Elijah, Esther, Paul, Goliath and the three guard types are original skinned models authored for Scripture Run in [tools/build-runners.mjs](tools/build-runners.mjs) with Three.js. The GLBs in public/models include the meshes, vertex colours, bone weights and seven skeletal clips. The three illustrations supplied in chat guided the costumes and colours for Samson, Daniel and David respectively. No illustration pixels are embedded in the models. The earlier KayKit models have been retired.
+David, Samson, Daniel, Jonah, Moses, Elijah, Esther, Paul, Joshua, Deborah, Peter, Gideon, Goliath and the three guard types are original skinned models authored for Scripture Run in [tools/build-runners.mjs](tools/build-runners.mjs) with Three.js. The GLBs in public/models include the meshes, vertex colours, bone weights and seven skeletal clips. The three illustrations supplied in chat guided the costumes and colours for Samson, Daniel and David respectively. No illustration pixels are embedded in the models. The earlier KayKit models have been retired.
 
 Compatibility mode uses lighter versions of the same rigs and animations in public/models/compact, built with `node tools/build-runners.mjs --compact`.
 
@@ -49,4 +49,9 @@ Made by Lincoln Runatsa · [@lincolnrunatsa](https://www.instagram.com/lincolnru
 
 The original sunset, runner and shekel emblem is in [public/icons/emblem.svg](public/icons/emblem.svg). [tools/icons.mjs](tools/icons.mjs) generates the favicon and PNGs using Sharp.
 
-The eight menu portraits in `public/portraits/` are renders of the existing runner models. Regenerate with `node tools/portraits.mjs` while the Vite dev server runs on port 3553.
+The twelve menu portraits in `public/portraits/` are renders of the existing runner models. Regenerate with `node tools/portraits.mjs` while the Vite dev server runs on port 3553.
+
+
+## Faith and relics
+
+The scroll, torch, warning strips and power effects are original procedural geometry in `src/faithFx.ts`. Scroll excerpts in `src/faith.ts` use the King James Version with abbreviated lines and modern capitalization. The new chasers reuse the original Royal, Pharaoh, Wave and Palace rigs.

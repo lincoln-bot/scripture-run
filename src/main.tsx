@@ -1,3 +1,6 @@
+import { faithFx, syncPowerHUD } from "./faithFx";
+import { signatures } from "./data/characters";
+import "./faith.css";
 import { rival, finishArch } from "./finishArch";
 import { LeaderboardModal } from "./components/LeaderboardModal";
 import { GameOverModal } from "./components/GameOverModal";
@@ -91,6 +94,12 @@ const game = new Session(
 // Temporary recovery for a missing optional model. Leave saved ownership intact.
 if (standalone && new URLSearchParams(location.search).has("starter"))
   game.runner = runners[0];
+function activateFaith() {
+  if (game.active && game.run.events.activate()) {
+    sound.effect("power");
+    buzz(35);
+  }
+}
 let previous = performance.now();
 function pause(value: boolean) {
   previous = performance.now();
@@ -119,6 +128,8 @@ function world({
   const scene = new T.Group();
   const path = track(paving, walls, compact);
   scene.add(path.root);
+  const powers = faithFx();
+  scene.add(powers.root);
   const arch = finishArch();
   if (arch) scene.add(arch.mesh);
   const shadow = new T.Mesh(
@@ -185,6 +196,7 @@ function world({
   return {
     scene,
     arch,
+    powers,
     shadow,
     chaserShadow,
     sky,
@@ -224,6 +236,7 @@ function Course({
   const {
     scene,
     arch,
+    powers,
     shadow,
     chaserShadow,
     sky,
@@ -254,6 +267,7 @@ function Course({
     if (document.hidden || game.paused) return;
     const dt = Math.min(0.05, elapsed);
     const before = game.run;
+    const { scrolls, torches, survivors, smashed } = before.events;
     const oldDistance = before.distance;
     const prevPhase = game.phase,
       closeCalls = before.closeCalls;
@@ -364,7 +378,19 @@ function Course({
     fx.counters(game.score, picked, dt, active);
     path.update(d, calm);
     sky.update(d, fog.current, sun.current, ambient.current, rim.current, calm);
-    if (active) fx.rewards(run);
+    if (active) {
+      fx.rewards(run);
+      syncPowerHUD(
+        run,
+        game.progress.scrolls,
+        game.progress.torches,
+        scrolls,
+        torches,
+        survivors,
+        smashed,
+      );
+    }
+    powers.update(run, phase !== "menu" && phase !== "gameOver");
     if (active && game.tutorial) {
       const hint = document.getElementById("swipe-coach");
       if (hint) {
@@ -415,9 +441,20 @@ function Course({
     if (!calm) {
       if (before.landings !== landings) fx.dust.fire(run.x, 0.06);
       if (picked) fx.sparks.fire(run.x, run.pickupY);
-      if (active && stride !== step && run.y === 0 && !run.slide)
+      if (
+        active &&
+        !run.events.lift &&
+        stride !== step &&
+        run.y === 0 &&
+        !run.slide
+      )
         fx.dust.fire(run.x + (stride % 2 ? 0.14 : -0.14), 0.09, low ? 2 : 4);
-      if (before.activations !== activations) fx.sparks.fire(run.x, 1, 20);
+      if (
+        before.activations !== activations ||
+        before.events.smashed > smashed ||
+        before.events.survivors > survivors
+      )
+        fx.sparks.fire(run.x, 1, 20);
       if (before.shatters !== shatters || (active && prevPhase === "countdown"))
         fx.sparks.fire(run.x, 1.04, 36);
     }
@@ -433,7 +470,15 @@ function Course({
     }
     fx.dust.update(dt, reset);
     fx.sparks.update(dt, reset);
-    const approach = pursuit(phase, remaining, run.shield, game.revives);
+    const ability = run.events;
+    const elevation = Math.max(run.y, ability.lift);
+    const approach = pursuit(
+      phase,
+      remaining,
+      run.shield,
+      game.revives,
+      ability.surge || ability.surgeAtCrash,
+    );
     const crane = Math.max(0, approach);
     const racing = phase !== "menu";
     const crashAge =
@@ -450,7 +495,8 @@ function Course({
         ? c.bob * Math.sin(d * c.bobFrequency)
         : 0;
     camera.fov = racing
-      ? c.fov +
+      ? c.fov -
+        (calm ? 0 : 4 * ability.intensity) +
         portrait * c.portraitFov +
         (c.fovGain * (run.speed - c.startSpeed)) / (c.maxSpeed - c.startSpeed)
       : 54 + portrait * 10;
@@ -461,8 +507,8 @@ function Course({
       (racing
         ? c.cameraHeight + portrait * c.portraitHeight + crane * 1.04
         : 3.06 + portrait * 0.68) +
-      run.y * 0.1 +
-      Math.max(0, run.y - c.height) * 0.85 +
+      elevation * 0.1 +
+      Math.max(0, elevation - c.height) * 0.85 +
       bob +
       shake * Math.cos(crashAge * 109);
     const side = run.lane * c.lane - run.x;
@@ -532,7 +578,7 @@ function Course({
         orbs.place(row.power, (row.trail - 1) * c.lane, gap, d, calm);
       // Retract the solid obstacles through the pavement immediately after
       // clearance. Limit foreground travel independently of running speed.
-      const progress = passProgress(gap, run.speed);
+      const progress = passProgress(gap, run.velocity);
       group.position.set(0, -2.25 * progress, Math.min(gap, c.hitDepth + 0.24));
       group.visible = progress < 1 && gap > (art.compact ? -47 : -69);
       if (group.visible) {
@@ -555,7 +601,7 @@ function Course({
         const lead = coinLead(row, j),
           z = gap + lead;
         if (row.coins & (1 << j) || z < (art.compact ? -43 : -63)) continue;
-        const scale = 1 - passProgress(z, run.speed, c.pickup);
+        const scale = 1 - passProgress(z, run.velocity, c.pickup);
         if (!scale) continue;
         const pull =
           row.pulling & (1 << j)
@@ -565,7 +611,7 @@ function Course({
         transform.position.set(
           T.MathUtils.lerp((row.trail - 1) * c.lane, run.x, pull),
           c.coinHeight +
-            T.MathUtils.lerp(coinLift(row, lead), run.y, pull) +
+            T.MathUtils.lerp(coinLift(row, lead), elevation, pull) +
             pull * (1 - pull) * 1.8 +
             0.052 * Math.sin(time * 3 + j),
           Math.min(z, c.pickup),
@@ -609,13 +655,16 @@ function Course({
             : 1;
     hero.body.position.set(
       run.x,
-      run.y * (1 - T.MathUtils.smoothstep(dropOnHit, 0, 0.19)),
+      elevation * (1 - T.MathUtils.smoothstep(dropOnHit, 0, 0.19)),
       0,
     );
     hero.body.rotation.y = preview
       ? Math.PI + Math.sin(previewAngle.current) * 0.65
       : 0;
-    hero.body.scale.setScalar(preview ? galleryScale : 1);
+    const gold =
+      !preview && ability.active === "Samson" ? ability.intensity : 0;
+    hero.golden(gold);
+    hero.body.scale.setScalar(preview ? galleryScale : 1 + gold * 0.54);
 
     if (reset) {
       landing.current = 0;
@@ -639,16 +688,20 @@ function Course({
           ? "stumble"
           : !active
             ? "idle"
-            : run.slide > 0 || run.drop > 0
-              ? "slide"
-              : run.air >= 0
-                ? "jump"
-                : landing.current > 0
-                  ? "land"
-                  : "run";
+            : ability.lift > 0
+              ? "jump"
+              : run.slide > 0 || run.drop > 0
+                ? "slide"
+                : run.air >= 0
+                  ? "jump"
+                  : landing.current > 0
+                    ? "land"
+                    : "run";
     const pose =
       motion === "jump"
-        ? run.air
+        ? ability.lift > 0
+          ? 0.21
+          : run.air
         : motion === "slide"
           ? run.drop > 0
             ? 0
@@ -664,11 +717,11 @@ function Course({
           ? c.stumble - remaining
           : undefined;
     if (phase !== "quiz")
-      hero.animate(motion, dt, run.speed, d, impactTime ?? pose);
+      hero.animate(motion, dt, run.velocity, d, impactTime ?? pose);
     shadow.position.set(run.x, 0.037, 0);
     shadow.material.opacity = art.software
-      ? 1 / (1 + run.y)
-      : (low ? 0.35 : 0.17) / (1 + run.y);
+      ? 1 / (1 + elevation)
+      : (low ? 0.35 : 0.17) / (1 + elevation);
 
     giant.body.visible = approach >= 0;
     chaserShadow.visible = giant.body.visible && runner.asset !== "Wave";
@@ -718,7 +771,7 @@ function Course({
               ? "idle"
               : "run",
           dt,
-          run.speed,
+          run.velocity,
           undefined,
           phase === "caught" ? impactTime : undefined,
         );
@@ -839,12 +892,16 @@ function App() {
   const surface = useRef<HTMLElement>(null);
   React.useLayoutEffect(() => {
     if (!loaded || (!playing && !preview)) return;
-    return bindSwipes(surface.current!, (action) => {
-      if (preview) {
-        if (action === "left" || action === "right")
-          move(action === "left" ? 1 : -1);
-      } else game.input(action);
-    });
+    return bindSwipes(
+      surface.current!,
+      (action) => {
+        if (preview) {
+          if (action === "left" || action === "right")
+            move(action === "left" ? 1 : -1);
+        } else game.input(action);
+      },
+      activateFaith,
+    );
   }, [playing, preview, loaded]);
   useEffect(() => {
     function key(e: KeyboardEvent) {
@@ -889,6 +946,7 @@ function App() {
         previous = performance.now();
         game.crash();
       }
+      if (e.code === "KeyF") activateFaith();
       if (actions[e.code] && game.active) {
         e.preventDefault();
         game.input(actions[e.code]);
@@ -1071,6 +1129,22 @@ function App() {
           {game.tutorial && <div id="swipe-coach" hidden />}
           <div id="close-call">+{c.closePoints} Close Call!</div>
         </div>
+      )}
+      {playing && (
+        <>
+          <button
+            id="faith-power"
+            aria-label={"Faith power · " + signatures[runner.name][0]}
+            onClick={activateFaith}
+          >
+            <span>
+              Faith<strong id="faith-level">0%</strong>
+            </span>
+            <small>{signatures[runner.name][0]}</small>
+          </button>
+          <div id="surge-warning" role="alert" />
+          <div id="faith-toast" role="status" />
+        </>
       )}
       {diagnostics && playing && <output id="performance">fps …</output>}
       {playing && (

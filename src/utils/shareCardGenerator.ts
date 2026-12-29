@@ -10,6 +10,10 @@ export interface CardStats {
   isNewRecord: boolean;
 }
 const colors: Record<Runner["name"], string> = {
+  Joshua: "#72ffaf",
+  Deborah: "#62ffd0",
+  Peter: "#75ceff",
+  Gideon: "#ff9963",
   David: "#64f3d6",
   Samson: "#ff926e",
   Daniel: "#a2ceff",

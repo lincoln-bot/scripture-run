@@ -1,3 +1,4 @@
+import { questFor, quests } from "./data/characters.ts";
 import { runners, type Runner } from "./roster.ts";
 import { Run, type Action } from "./game.ts";
 import { config as c } from "./config.ts";
@@ -50,6 +51,8 @@ export class Session {
   unlocked = new Set<string>(["David"]);
   bank: number;
   high: number;
+  progress = { answers: 0, sea: 0, torches: 0, scrolls: 0 };
+  private seaSaved = 0;
   isNewRecord = false;
   storageFailed = false;
   private store: Store;
@@ -64,6 +67,15 @@ export class Session {
     this.emit = emit;
     this.notify = notify;
     this.first = !read(store, "scripture.tutorial");
+    const saved = read(store, "scripture.quests");
+    for (const key of Object.keys(
+      this.progress,
+    ) as (keyof typeof this.progress)[]) {
+      if (Number.isFinite(saved?.[key]) && saved[key] >= 0)
+        this.progress[key] = saved[key];
+    }
+    this.seaSaved = this.progress.sea;
+    this.unlockQuests();
     const stats = read(store, totalsKey);
     this.bank = Number.isSafeInteger(stats?.coins) ? stats.coins : 0;
     this.high = Number.isSafeInteger(stats?.high) ? stats.high : 0;
@@ -96,6 +108,17 @@ export class Session {
       this.storageFailed = true;
     }
   }
+  private unlockQuests() {
+    for (const name of Object.keys(quests) as (keyof typeof quests)[]) {
+      const [key, goal] = quests[name];
+      if (this.progress[key] >= goal) this.unlocked.add(name);
+    }
+  }
+  private persistQuests() {
+    this.unlockQuests();
+    this.save("scripture.quests", this.progress);
+    this.seaSaved = this.progress.sea;
+  }
   private storeProgress() {
     this.save(totalsKey, {
       coins: this.bank,
@@ -108,7 +131,7 @@ export class Session {
     const runner = runners.find((r) => r.name === name);
     if (!runner || this.phase !== "menu") return false;
     if (!this.unlocked.has(name)) {
-      if (this.bank < runner.cost) return false;
+      if (questFor(runner.name) || this.bank < runner.cost) return false;
       this.bank -= runner.cost;
       this.unlocked.add(name);
     }
@@ -139,7 +162,7 @@ export class Session {
       this.first = false;
       this.save("scripture.tutorial", true);
     }
-    this.run = new Run();
+    this.run = new Run(this.runner.name);
     this.isNewRecord = false;
     this.revives = 0;
     this.question = null;
@@ -153,6 +176,7 @@ export class Session {
       if (this.phase === "countdown") this.remaining = c.countdown;
       else this.resumeLeft = c.resumeSeconds;
     }
+    if (value && this.progress.sea !== this.seaSaved) this.persistQuests();
     this.paused = value;
     this.run.queue.length = 0;
     this.notify();
@@ -163,6 +187,8 @@ export class Session {
   crash() {
     if (!this.active || this.run.shield > 0) return;
     this.run.queue.length = 0;
+    this.run.events.cancelSurge(this.run.rows);
+    if (this.progress.sea !== this.seaSaved) this.persistQuests();
     if (this.revives >= c.maxRevives) {
       this.catchRunner();
       return;
@@ -211,6 +237,8 @@ export class Session {
     this.selected = index;
     if (this.saved) {
       this.revives++;
+      this.progress.answers++;
+      this.persistQuests();
       // Promote one unseen challenge for the second revive, keeping all other cards in order.
       if (this.revives === 1) {
         if (!this.deck.length) this.deck = this.newDeck();
@@ -251,7 +279,28 @@ export class Session {
       return;
     }
     if (this.phase === "running") {
+      const { distance, events } = this.run,
+        torches = events.torches,
+        scrolls = events.scrolls;
       this.run.advance(dt);
+      const p = this.progress;
+      p.torches += events.torches - torches;
+      p.scrolls += events.scrolls - scrolls;
+      const crossed = Math.max(
+        0,
+        Math.min(this.run.distance, c.sinaiStart) -
+          Math.max(distance, c.seaStart),
+      );
+      p.sea += crossed;
+      if (
+        torches !== events.torches ||
+        scrolls !== events.scrolls ||
+        p.sea - this.seaSaved >= 25 ||
+        (crossed > 0 &&
+          (this.run.distance >= c.sinaiStart ||
+            (!this.unlocked.has("Peter") && p.sea >= quests.Peter[1])))
+      )
+        this.persistQuests();
       if (this.run.hit) this.crash();
       return;
     }

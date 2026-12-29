@@ -7,7 +7,8 @@ const b = await chromium.launch({
 });
 try {
   for (const name of (
-    process.env.RUNNERS || "David Samson Daniel Jonah Moses Elijah Esther Paul"
+    process.env.RUNNERS ||
+    "David Samson Daniel Jonah Moses Elijah Esther Paul Joshua Deborah Peter Gideon"
   ).split(" ")) {
     const p = await b.newPage({ viewport: { width: 270, height: 460 } });
     p.on("pageerror", (e) => console.error(e.message));

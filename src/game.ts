@@ -1,3 +1,5 @@
+import { FaithEvents } from "./faith.ts";
+import type { Hero } from "./data/characters.ts";
 import { config as c } from "./config.ts";
 export type Action = "left" | "right" | "jump" | "slide";
 export const kinds = ["barrel", "cart", "arch", "banner", "pillar"] as const;
@@ -5,6 +7,9 @@ export type Kind = (typeof kinds)[number];
 export const powers = ["magnet", "faith", "blessing"] as const;
 export type Power = (typeof powers)[number];
 export type Row = {
+  bypassed: number;
+  warning: number;
+  relic: "torch" | "scroll" | null;
   ramp: boolean;
   rolling: number;
   dodged: boolean;
@@ -31,6 +36,9 @@ export function generate(n: number, z = c.firstRow + n * c.rowSpacing): Row {
   return recycle(
     {
       z,
+      bypassed: 0,
+      warning: -1,
+      relic: null,
       ramp: false,
       rolling: -1,
       dodged: false,
@@ -48,6 +56,9 @@ export function generate(n: number, z = c.firstRow + n * c.rowSpacing): Row {
 }
 function recycle(row: Row, n: number, z: number) {
   row.z = z;
+  row.warning = -1;
+  row.bypassed = 0;
+  row.relic = null;
   row.coins = row.missed = row.pulling = 0;
   row.power = null;
   row.ramp = row.dodged = false;
@@ -136,6 +147,14 @@ export function spacing(n: number) {
   );
 }
 export class Run {
+  events: FaithEvents;
+  constructor(hero: Hero = "David") {
+    this.events = new FaithEvents(hero);
+  }
+  get velocity() {
+    return this.speed * this.events.pace;
+  }
+
   rows = Array.from({ length: 6 }, (_, i) => generate(i));
   next = 6;
   farthest = this.rows[this.rows.length - 1].z;
@@ -230,7 +249,10 @@ export class Run {
     this.shield = Math.max(0, this.shield - dt);
     this.speed = Math.min(c.maxSpeed, this.speed + c.acceleration * dt);
     const metres = Math.floor(this.distance);
-    this.distance += this.speed * dt;
+    const double = this.events.active === "Gideon",
+      startScore = double ? this.score : 0;
+    this.distance += this.velocity * dt;
+    this.events.tick(this, dt);
     // Accrue only new points at the current multiplier. Missing a coin never erases score.
     this.bonus += (Math.floor(this.distance) - metres) * (this.multiplier - 1);
     this.laneAge += dt;
@@ -282,13 +304,15 @@ export class Run {
       if (d < (row.ramp ? -c.flight - 2 : -10)) {
         this.farthest += spacing(this.next);
         recycle(row, this.next++, this.farthest);
+        this.events.decorate(row);
         continue;
       }
       const lateral = Math.abs(this.x - (row.trail - 1) * c.lane);
+      this.events.interact(this, row, d, lateral);
       if (
         row.ramp &&
         d <= 0 &&
-        d + this.speed * dt > 0 &&
+        d + this.velocity * dt > 0 &&
         lateral < c.pickup &&
         this.y === 0
       ) {
@@ -322,7 +346,7 @@ export class Run {
             continue;
           }
           // Once pulled into flight, a coin finishes travelling even if the timer ends.
-          if (this.magnet > 0) row.pulling |= bit;
+          if (this.magnet > 0 || this.events.magnetic) row.pulling |= bit;
           if (gap >= c.pickup) continue;
           const lift = coinLift(row, lead);
           if (
@@ -332,9 +356,15 @@ export class Run {
           )
             continue;
           row.coins |= bit;
-          this.pickupY = (row.pulling & bit ? this.y : lift) + c.coinHeight;
+          this.pickupY =
+            (row.pulling & bit ? Math.max(this.y, this.events.lift) : lift) +
+            c.coinHeight;
           this.streak++;
-          const value = (this.blessing > 0 ? 2 : 1) * (row.ramp ? 2 : 1);
+          this.events.collect();
+          const value =
+            (this.blessing > 0 ? 2 : 1) *
+            (row.ramp ? 2 : 1) *
+            (this.events.active === "Esther" ? 3 : 1);
           this.coins += value;
           this.bonus += (this.multiplier - 1) * c.coinPoints * value;
         }
@@ -342,7 +372,7 @@ export class Run {
       if (this.shield > 0 || Math.abs(d) > c.hitDepth) continue;
       for (let l = 0; l < row.blocks.length; l++) {
         const k = row.blocks[l];
-        if (!k) continue;
+        if (!k || row.bypassed & (1 << l)) continue;
         const center = row.rolling === l ? barrelX(row, d) : (l - 1) * c.lane;
         if (
           k === "pillar" ||
@@ -352,8 +382,8 @@ export class Run {
         ) {
           if (Math.abs(this.x - center) > c.hitWidth) {
             if (
-              d > c.hitDepth - this.speed * dt - 1e-8 &&
-              this.laneAge - (c.hitDepth - d) / this.speed <=
+              d > c.hitDepth - this.velocity * dt - 1e-8 &&
+              this.laneAge - (c.hitDepth - d) / this.velocity <=
                 c.closeWindow + 1e-8 &&
               Math.abs(this.from - center) <= c.hitWidth
             )
@@ -369,5 +399,7 @@ export class Run {
         }
       }
     }
+    if (double) this.bonus += this.score - startScore;
+    if (this.hit) this.events.cancelSurge(this.rows);
   }
 }

@@ -5,11 +5,14 @@ create table if not exists public.leaderboard (
  player_id text not null unique check (player_id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'),
  nickname text not null check (char_length(nickname) between 1 and 16 and nickname=btrim(nickname)
    and nickname !~ '[[:cntrl:]]' and lower(nickname) !~ '(fuck|shit|bitch|cunt|nigg[ae]r?|asshole)'),
- hero text not null check (hero in ('David','Samson','Daniel','Jonah','Moses','Elijah','Esther','Paul')),
+ hero text not null,
  score integer not null check (score>0),
  distance integer not null check (distance between 0 and score),
  updated_at timestamptz not null default now()
 );
+alter table public.leaderboard drop constraint if exists leaderboard_hero_check;
+alter table public.leaderboard add constraint leaderboard_hero_check
+  check (hero in ('David','Samson','Daniel','Jonah','Moses','Elijah','Esther','Paul','Joshua','Deborah','Peter','Gideon'));
 create index if not exists leaderboard_order on public.leaderboard(score desc,updated_at,id);
 alter table public.leaderboard enable row level security;
 drop policy if exists runners_read on public.leaderboard;

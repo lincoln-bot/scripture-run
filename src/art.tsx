@@ -159,6 +159,14 @@ function actor(
   const body = new T.Group();
   const rig = model.scene;
 
+  const surfaces = new Set<T.MeshStandardMaterial | T.MeshLambertMaterial>();
+  let lastGold = 0;
+  function golden(amount: number) {
+    if (lastGold === amount) return;
+    lastGold = amount;
+    for (const m of surfaces)
+      m.emissive.setRGB(amount * 0.95, amount * 0.45, 0.015 * amount);
+  }
   rig.scale.setScalar(scale);
   rig.traverse((m) => {
     if (m instanceof T.Mesh) {
@@ -174,6 +182,7 @@ function actor(
           map: m.material.map,
         });
       }
+      if (m.material.emissive) surfaces.add(m.material);
       m.frustumCulled = false;
     }
   });
@@ -226,7 +235,7 @@ function actor(
       action.timeScale = (speed / 6.4) * action.getClip().duration;
     mixer.update(dt);
   }
-  return { body, animate };
+  return { body, animate, golden };
 }
 export function dust() {
   const points = new Float32Array(3 * 220);

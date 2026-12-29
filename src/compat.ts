@@ -16,6 +16,37 @@ export function softwareRenderer(canvas: HTMLCanvasElement) {
     instance = new T.Matrix4();
   const color = new T.Color();
   const paint = new WeakMap<T.BufferGeometry, Uint32Array>();
+  // Flat-shaded scenery duplicates a corner for every adjacent face.
+  // Project each distinct position once while keeping the per-face palette.
+  const compact = new WeakMap<
+    T.BufferGeometry,
+    { xyz: Float32Array; indices: Uint32Array }
+  >();
+  function indexPositions(g: T.BufferGeometry) {
+    const pos = g.attributes.position;
+    const xyz = new Float32Array(pos.count * 3),
+      indices = new Uint32Array(pos.count);
+    const seen = new Map<string, number>();
+    let count = 0;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i),
+        y = pos.getY(i),
+        z = pos.getZ(i);
+      const key = x + "," + y + "," + z;
+      let index = seen.get(key);
+      if (index === undefined) {
+        index = count++;
+        seen.set(key, index);
+        xyz[index * 3] = x;
+        xyz[index * 3 + 1] = y;
+        xyz[index * 3 + 2] = z;
+      }
+      indices[i] = index;
+    }
+    const result = { xyz: xyz.slice(0, count * 3), indices };
+    compact.set(g, result);
+    return result;
+  }
   const bone = new T.Matrix4();
   const frustum = new T.Frustum();
   let joints = new Float32Array(0);
@@ -62,20 +93,33 @@ export function softwareRenderer(canvas: HTMLCanvasElement) {
     for (let y = y0; y <= y1; y++) {
       let start = x0,
         end = x1;
-      if (wide) {
+      const span = wide && y !== ay && y !== by && y !== cy;
+      if (span) {
         const ab = ay === by ? ax : ax + (bx - ax) * ((y - ay) / (by - ay));
         const bc = by === cy ? bx : bx + (cx - bx) * ((y - by) / (cy - by));
         const ca = cy === ay ? cx : cx + (ax - cx) * ((y - cy) / (ay - cy));
         const first = y >= ay === y >= by ? ca : ab;
         const second = y >= by === y >= cy ? ca : bc;
-        if (y !== ay && y !== by && y !== cy) {
-          start = Math.max(start, Math.ceil(Math.min(first, second) - 0.00001));
-          end = Math.min(end, Math.max(first, second) + 0.00001);
-        }
+        start = Math.max(start, Math.ceil(Math.min(first, second) - 0.00001));
+        end = Math.min(end, Math.max(first, second) + 0.00001);
       }
       let u = du * (start - cx) + ((cx - bx) * (y - cy)) / area,
         v = dv * (start - cx) + ((ax - cx) * (y - cy)) / area;
       let z = cz + u * (az - cz) + v * (bz - cz);
+      if (span) {
+        // Edge intersections already clipped this interval on both sides.
+        for (
+          let i = y * w + start, limit = y * w + end;
+          i <= limit;
+          i++, z += dz
+        ) {
+          if (z > depth[i]) {
+            pixels[i] = rgb;
+            depth[i] = z;
+          }
+        }
+        continue;
+      }
       for (
         let x = start, i = y * w + x;
         x <= end;
@@ -101,7 +145,11 @@ export function softwareRenderer(canvas: HTMLCanvasElement) {
       vertices = new Float32Array(pos.count * 3);
     const e = matrix.elements;
     doubleSided = mat.side === T.DoubleSide;
-    const idx = g.index?.array,
+    const packed =
+      !g.index && !g.attributes.skinWeight
+        ? (compact.get(g) ?? indexPositions(g))
+        : null;
+    const idx = packed?.indices ?? g.index?.array,
       length = idx?.length ?? pos.count;
     let rgb = paint.get(g);
     if (!rgb) {
@@ -109,7 +157,7 @@ export function softwareRenderer(canvas: HTMLCanvasElement) {
       // immutable, even on animated meshes, so pack each face only once.
       rgb = new Uint32Array(length / 3);
       for (let i = 0; i < length; i += 3) {
-        const a = idx ? idx[i] : i;
+        const a = g.index ? g.index.array[i] : i;
         const light = 0.73 + 0.21 * normals.getY(a) + 0.12 * normals.getX(a);
         color
           .fromBufferAttribute(colors, a)
@@ -123,12 +171,12 @@ export function softwareRenderer(canvas: HTMLCanvasElement) {
       }
       paint.set(g, rgb);
     }
-    const points = pos.array;
+    const points = packed?.xyz ?? pos.array;
     const weights = g.attributes.skinWeight?.array,
       indices = g.attributes.skinIndex?.array;
     if (mesh instanceof T.SkinnedMesh) skin(mesh);
     let visible = false;
-    for (let i = 0, k = 0; i < pos.count; i++, k += 3) {
+    for (let i = 0, k = 0; k < points.length; i++, k += 3) {
       let x = points[k],
         y = points[k + 1],
         z = points[k + 2];

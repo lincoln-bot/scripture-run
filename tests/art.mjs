@@ -5,7 +5,7 @@ const asset = (name) =>
   readFile(
     new URL(
       "../public/" +
-        (/^(compact\/)?(David|Samson|Daniel|Jonah|Moses|Elijah|Esther|Paul|Goliath)\./.test(
+        (/^(compact\/)?(David|Samson|Daniel|Jonah|Moses|Elijah|Esther|Paul|Joshua|Deborah|Peter|Gideon|Goliath)\./.test(
           name,
         )
           ? "models/"
@@ -27,6 +27,10 @@ for (const name of [
   "Elijah",
   "Esther",
   "Paul",
+  "Joshua",
+  "Deborah",
+  "Peter",
+  "Gideon",
   "Pharaoh",
   "Royal",
   "Palace",
@@ -41,6 +45,10 @@ for (const name of [
     "Elijah",
     "Esther",
     "Paul",
+    "Joshua",
+    "Deborah",
+    "Peter",
+    "Gideon",
   ].map((name) => "compact/" + name),
 ])
   test(

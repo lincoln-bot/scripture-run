@@ -245,10 +245,10 @@ test("legacy seen IDs are excluded and reload continues the stored deck", () => 
   ask(second);
   assert.equal(second.question.id, deck[0]);
 });
-test("all eight heroes retain purchases after reloading and reselecting", () => {
+test("all coin heroes retain purchases after reloading and reselecting", () => {
   const store = storage();
-  store.setItem(totalsKey, JSON.stringify({ coins: 14500 }));
-  let balance = 14500;
+  store.setItem(totalsKey, JSON.stringify({ coins: 18000 }));
+  let balance = 18000;
   for (const [name, cost] of Object.entries({
     David: 0,
     Samson: 500,
@@ -258,6 +258,7 @@ test("all eight heroes retain purchases after reloading and reselecting", () => 
     Elijah: 2500,
     Esther: 3000,
     Paul: 4000,
+    Joshua: 3500,
   })) {
     const g = new Session(store);
     assert.ok(g.choose(name));
@@ -268,7 +269,7 @@ test("all eight heroes retain purchases after reloading and reselecting", () => 
     assert.ok(reloaded.choose(name));
     assert.equal(reloaded.bank, balance);
   }
-  assert.equal(new Session(store).unlocked.size, 8);
+  assert.equal(new Session(store).unlocked.size, 9);
 });
 
 test("only a strictly better finished run gets a record card", () => {

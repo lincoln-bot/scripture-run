@@ -1,5 +1,5 @@
 // Run with the Vite dev server on port 3553. Render small menu portraits
-// once from the original rigs, without loading eight rigs on the phone.
+// once from the original rigs, without loading all rigs on the phone.
 import { chromium } from "playwright-core";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { runners } from "../src/roster.ts";
@@ -49,7 +49,13 @@ try {
       }
       return photos;
     },
-    runners.map((r) => r.name),
+    runners
+      .filter(
+        (r) =>
+          !process.argv.includes("--quests") ||
+          ["Joshua", "Deborah", "Peter", "Gideon"].includes(r.name),
+      )
+      .map((r) => r.name),
   );
   mkdirSync("public/portraits", { recursive: true });
   for (const [name, data] of Object.entries(images))

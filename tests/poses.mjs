@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { pursuit } from "../src/pursuit.ts";
 import { config as c } from "../src/config.ts";
-test("pursuit only draws for a crash, capture and the two protected seconds", () => {
+test("normal pursuit hides after the two protected seconds", () => {
   for (const phase of ["menu", "running", "gameOver"])
     assert.equal(pursuit(phase, 0, 0, 0), -1);
   assert.equal(pursuit("stumbling", 0, 0, 0), 1);
@@ -28,6 +28,10 @@ for (const name of [
   "Elijah",
   "Esther",
   "Paul",
+  "Joshua",
+  "Deborah",
+  "Peter",
+  "Gideon",
 ]) {
   test(name + " planted feet and animated clearance", async () => {
     const bytes = await readFile(
@@ -76,3 +80,11 @@ for (const name of [
     }
   });
 }
+
+test("surge pursuit closes from its current position on a hit", () => {
+  const near = pursuit("running", 0, 0, 0, 4);
+  assert.ok(near > 0);
+  assert.equal(pursuit("stumbling", c.stumble, 0, 0, 4), near);
+  assert.equal(pursuit("caught", c.caught, 0, 2, 4), near);
+  assert.equal(pursuit("stumbling", 0, 0, 0, 4), 1);
+});
