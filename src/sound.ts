@@ -15,7 +15,44 @@ export function remember(key: string, on: boolean) {
   } catch {}
 }
 
+function volume(key: string) {
+  try {
+    const raw = localStorage.getItem("scripture." + key);
+    const v = Number(raw);
+    if (raw !== null && Number.isFinite(v) && v >= 0 && v <= 1) return v;
+  } catch {}
+  return 1;
+}
 class AudioEngine {
+  vibration = !setting("noVibration");
+  musicLevel = volume("music");
+  sfxLevel = volume("sfx");
+  private effects?: GainNode;
+  private duck = 1;
+  setVolume(channel: "music" | "sfx", amount: number) {
+    if (channel === "music") this.musicLevel = amount;
+    else {
+      this.sfxLevel = amount;
+      if (!amount) this.silenceVoice();
+    }
+    try {
+      localStorage.setItem("scripture." + channel, String(amount));
+    } catch {}
+    this.updateLevels();
+  }
+  private updateLevels() {
+    if (!this.ctx) return;
+    this.music?.gain.setTargetAtTime(
+      0.34 * this.duck * this.musicLevel,
+      this.ctx.currentTime,
+      0.06,
+    );
+    this.effects?.gain.setTargetAtTime(
+      this.sfxLevel,
+      this.ctx.currentTime,
+      0.02,
+    );
+  }
   muted = setting("mute");
   short = setting("short");
   private ctx?: AudioContext;
@@ -48,7 +85,10 @@ class AudioEngine {
       this.master.gain.value = this.muted ? 0 : 1;
       this.music = ctx.createGain();
       this.music.connect(this.master);
-      this.music.gain.value = 0.34;
+      this.music.gain.value = 0.34 * this.musicLevel * this.duck;
+      this.effects = ctx.createGain();
+      this.effects.gain.value = this.sfxLevel;
+      this.effects.connect(this.master);
       for (const file of __OVERRIDES__) void this.load(file);
       this.playlist = new Playlist(ctx, this.music, (title) => {
         const toast = document.getElementById("song-toast");
@@ -78,12 +118,8 @@ class AudioEngine {
       !paused &&
       ["menu", "running", "stumbling", "quiz", "countdown"].includes(phase);
     if (paused || phase === "menu") this.silenceVoice();
-    if (this.ctx && this.music)
-      this.music.gain.setTargetAtTime(
-        phase === "quiz" || phase === "stumbling" ? 0.34 * 0.2 : 0.34,
-        this.ctx.currentTime,
-        0.09,
-      );
+    this.duck = phase === "quiz" || phase === "stumbling" ? 0.2 : 1;
+    this.updateLevels();
     this.sync();
   }
   mute() {
@@ -99,7 +135,7 @@ class AudioEngine {
     window.speechSynthesis?.cancel();
   }
   say() {
-    if (this.muted) return;
+    if (this.muted || !this.sfxLevel) return;
     this.silenceVoice();
     const buffer = this.clips.get(
       this.short ? "jesus.mp3" : "lord-help-me.mp3",
@@ -107,11 +143,12 @@ class AudioEngine {
     if (buffer && this.ctx) {
       const voice = (this.voice = this.ctx.createBufferSource());
       voice.buffer = buffer;
-      voice.connect(this.master!);
+      voice.connect(this.effects!);
       voice.start();
     } else if (window.speechSynthesis) {
       const utterance = new SpeechSynthesisUtterance(lines[Number(this.short)]);
       utterance.lang = "en-US";
+      utterance.volume = this.sfxLevel;
       utterance.rate = 1.17;
       utterance.pitch = 1.05;
       window.speechSynthesis.speak(utterance);
@@ -131,7 +168,7 @@ class AudioEngine {
     streak = 1,
   ) {
     const ctx = this.ctx;
-    if (this.muted) return;
+    if (this.muted || !this.sfxLevel) return;
     if (name === "trip") this.say();
     if (!ctx) return;
     const tone = (
@@ -152,7 +189,7 @@ class AudioEngine {
       gain.gain.linearRampToValueAtTime(vol, t + 0.008);
       gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
       oscillator.connect(gain);
-      gain.connect(this.master!);
+      gain.connect(this.effects!);
       oscillator.start(t);
       oscillator.stop(t + duration);
     };
@@ -211,7 +248,7 @@ class AudioEngine {
         ctx.currentTime + length,
       );
       noise.connect(filter);
-      filter.connect(this.master!);
+      filter.connect(this.effects!);
       noise.start();
     }
   }

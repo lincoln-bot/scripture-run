@@ -7,7 +7,15 @@ import { create } from "zustand";
 import * as T from "three";
 import { config as c } from "./config";
 import { feedback, reduceMotion } from "./feedback";
-import { coinLead, coinLift, coinsPerRow, kinds, type Action } from "./game";
+import { specials, transition } from "./biomes";
+import {
+  barrelX,
+  coinLead,
+  coinLift,
+  coinsPerRow,
+  kinds,
+  type Action,
+} from "./game";
 import { Icon, Gallery, Settings } from "./interface";
 import { runners, type Runner } from "./roster";
 import { sound, remember } from "./sound";
@@ -62,7 +70,7 @@ function createRenderer(options: T.WebGLRendererParameters) {
 const diagnostics = new URLSearchParams(location.search).get("perf") === "1";
 const useGame = create(() => ({ revision: 0 }));
 function buzz(duration: number) {
-  if (android && navigator.vibrate && !document.hidden)
+  if (sound.vibration && android && navigator.vibrate && !document.hidden)
     navigator.vibrate(duration);
 }
 const game = new Session(
@@ -87,7 +95,13 @@ function pause(value: boolean) {
 }
 // Account for the fraction of a frame since the clock last rendered.
 function answer(index: number) {
-  if (game.paused || game.phase !== "quiz" || game.selected !== null) return;
+  if (
+    game.paused ||
+    game.resumeLeft ||
+    game.phase !== "quiz" ||
+    game.selected !== null
+  )
+    return;
   const now = performance.now();
   game.advance((now - previous) / 1000);
   previous = now;
@@ -139,6 +153,7 @@ function world({
   scene.add(fx.dust.mesh, fx.sparks.mesh, motes);
   path.root.add(tokens);
 
+  const special = specials();
   const rows = game.run.rows.map(() => {
     const group = new T.Group();
     const props = [0, 1, 2].map((i) =>
@@ -152,7 +167,10 @@ function world({
       }),
     );
     path.root.add(group);
-    return { group, props };
+    const barrel = special.barrel.clone(),
+      ramp = special.ramp.clone();
+    group.add(barrel, ramp);
+    return { group, props, barrel, ramp };
   });
   const baked = compact && !software ? shadeStreet(path.root) : [];
   const sky = atmosphere(compact, software, baked),
@@ -229,7 +247,8 @@ function Course({
     if (document.hidden || game.paused) return;
     const dt = Math.min(0.05, elapsed);
     const before = game.run;
-    const prevPhase = game.phase;
+    const prevPhase = game.phase,
+      closeCalls = before.closeCalls;
     const activations = before.activations,
       shatters = before.shatters,
       step = Math.floor(before.distance / c.footSpacing);
@@ -292,6 +311,26 @@ function Course({
     }
 
     game.advance(game.active ? dt : elapsed);
+    if (game.resumeLeft) {
+      showNumber("resume-count", Math.ceil(game.resumeLeft));
+      return;
+    }
+    if (before.closeCalls > closeCalls) {
+      const el = document.getElementById("close-call");
+      if (el) {
+        el.getAnimations().forEach((anim) => anim.cancel());
+        el.animate(
+          reduceMotion.matches
+            ? [{ opacity: 1 }, { opacity: 1 }, { opacity: 0 }]
+            : [
+                { opacity: 1, translate: "0 12px" },
+                { opacity: 1, translate: "0 -12px" },
+                { opacity: 0, translate: "0 -52px" },
+              ],
+          { duration: 950, easing: "ease-out" },
+        );
+      }
+    }
     if (before.coins > coins) sound.effect("coin", before.streak);
     if (before.activations !== activations) {
       sound.effect("power");
@@ -315,9 +354,55 @@ function Course({
     const picked = before.coins > coins;
     const calm = reduceMotion.matches;
     fx.counters(game.score, picked, dt, active);
-    path.update(d);
+    path.update(d, calm);
     sky.update(d, fog.current, sun.current, ambient.current, rim.current, calm);
     if (active) fx.rewards(run);
+    if (active && game.tutorial) {
+      const hint = document.getElementById("swipe-coach");
+      if (hint) {
+        const i = Math.max(0, Math.ceil((d - c.firstRow) / c.rowSpacing)),
+          row = run.rows[i];
+        const ahead = c.firstRow + i * c.rowSpacing - d;
+        const need =
+          i < 3 &&
+          ahead > 0 &&
+          ahead < 15 &&
+          row.blocks[run.lane + 1] &&
+          !run.move;
+        const dir = !need
+          ? ""
+          : row.blocks[run.lane + 1] === "pillar"
+            ? run.lane === -1
+              ? "right"
+              : "left"
+            : i === 0 && run.y === 0
+              ? "up"
+              : i === 1 && !run.slide
+                ? "down"
+                : "";
+        const now =
+          !!dir &&
+          ahead <
+            run.speed * (dir === "up" ? 0.33 : dir === "down" ? 0.42 : 0.67);
+        if (hint.dataset.dir !== dir || hint.dataset.now !== String(now)) {
+          hint.dataset.dir = dir;
+          hint.dataset.now = String(now);
+          hint.hidden = !dir;
+          const label =
+            dir === "up"
+              ? "↑  Swipe Up"
+              : dir === "down"
+                ? "↓  Swipe Down"
+                : dir === "right"
+                  ? "Swipe Right →"
+                  : run.lane === 1
+                    ? "← Swipe Left"
+                    : "← Swipe Left / Right";
+          hint.textContent = label + (now ? "  ·  Now!" : "");
+        }
+        if (i >= 3) game.tutorial = false;
+      }
+    }
     const stride = Math.floor(d / c.footSpacing);
     if (!calm) {
       if (before.landings !== landings) fx.dust.fire(run.x, 0.06);
@@ -359,6 +444,7 @@ function Course({
         ? c.cameraHeight + portrait * c.portraitHeight + crane * 1.04
         : 3.06 + portrait * 0.68) +
       run.y * 0.1 +
+      Math.max(0, run.y - c.height) * 0.85 +
       bob +
       shake * Math.cos(crashAge * 109);
     const side = run.lane * c.lane - run.x;
@@ -420,7 +506,7 @@ function Course({
     tokens.count = 0;
     orbs.reset();
     for (let i = 0; i < rows.length; i++) {
-      const { group, props } = rows[i];
+      const { group, props, barrel, ramp } = rows[i];
       const row = run.rows[i];
       const gap = d - row.z;
       if (row.power && gap < c.powerReach && gap > (art.compact ? -43 : -63))
@@ -431,10 +517,19 @@ function Course({
       group.position.set(0, -2.25 * progress, Math.min(gap, c.hitDepth + 0.24));
       group.visible = progress < 1 && gap > (art.compact ? -47 : -69);
       if (group.visible) {
+        ramp.visible = row.ramp;
+        ramp.position.x = (row.trail - 1) * c.lane;
+        barrel.visible =
+          row.rolling >= 0 && row.blocks[row.rolling] === "barrel";
+        if (barrel.visible) {
+          const x = barrelX(row, -gap);
+          barrel.position.set(x, 0.58, 0);
+          barrel.rotation.z = -x / 0.58;
+        }
         for (let j = 0; j < props.length; j++) {
           const lane = props[j];
           for (let k = 0; k < lane.length; k++)
-            lane[k].visible = row.blocks[j] === kinds[k];
+            lane[k].visible = row.rolling !== j && row.blocks[j] === kinds[k];
         }
       }
       for (let j = 0; j < coinsPerRow; j++) {
@@ -462,15 +557,22 @@ function Course({
       }
     }
     tokens.instanceMatrix.needsUpdate = true;
-    motes.visible = !low;
-    if (!low) {
+    const ember = transition(d, c.sinaiStart);
+    motes.visible = !low || ember > 0;
+    if (motes.visible) {
+      motes.geometry.setDrawRange(0, low ? 48 : 220);
+      motes.material.size = 0.034 + 0.045 * ember;
+      motes.material.opacity = (low ? ember : 1) * 0.78;
+      motes.material.color.setRGB(1, 0.77 - 0.55 * ember, 0.4 - 0.37 * ember);
       motes.position.set(
         Math.sin(time) * 0.68,
         Math.sin(time * 0.6) * 0.22,
         d % 26,
       );
       const pos = motes.geometry.getAttribute("position");
-      for (let i = 0; i < pos.count; i++) {
+      for (let i = 0; i < motes.geometry.drawRange.count; i++) {
+        if (ember && active && !calm)
+          pos.setY(i, (pos.getY(i) + dt * (0.4 + (i % 5) * 0.2)) % 5);
         const z = pos.getZ(i) + motes.position.z;
         if (z > 4) pos.setZ(i, pos.getZ(i) - 26);
         if (z < -22) pos.setZ(i, pos.getZ(i) + 26);
@@ -943,6 +1045,12 @@ function App() {
           <span id="blessing" hidden />
         </div>
       )}
+      {playing && (
+        <div className="studio-hints">
+          {game.tutorial && <div id="swipe-coach" hidden />}
+          <div id="close-call">+{c.closePoints} Close Call!</div>
+        </div>
+      )}
       {diagnostics && playing && <output id="performance">fps …</output>}
       {playing && (
         <div id="shield" hidden={run.shield <= 0} className="notice">
@@ -1044,6 +1152,10 @@ function App() {
             )}
           </footer>
         </section>
+      ) : game.resumeLeft > 0 ? (
+        <div className="call" id="resume-count">
+          {Math.ceil(game.resumeLeft)}
+        </div>
       ) : phase === "quiz" && q ? (
         <div className="veil">
           <article className="card quiz-card" aria-live="polite">

@@ -5,6 +5,9 @@ export type Kind = (typeof kinds)[number];
 export const powers = ["magnet", "faith", "blessing"] as const;
 export type Power = (typeof powers)[number];
 export type Row = {
+  ramp: boolean;
+  rolling: number;
+  dodged: boolean;
   power: Power | null;
   missed: number;
   pulling: number;
@@ -28,6 +31,9 @@ export function generate(n: number, z = c.firstRow + n * c.rowSpacing): Row {
   return recycle(
     {
       z,
+      ramp: false,
+      rolling: -1,
+      dodged: false,
       power: null,
       missed: 0,
       pulling: 0,
@@ -44,6 +50,8 @@ function recycle(row: Row, n: number, z: number) {
   row.z = z;
   row.coins = row.missed = row.pulling = 0;
   row.power = null;
+  row.ramp = row.dodged = false;
+  row.rolling = -1;
   const blocks = row.blocks;
   if (n < intro.length) {
     for (let i = 0; i < 3; i++) blocks[i] = intro[n][i];
@@ -72,15 +80,40 @@ function recycle(row: Row, n: number, z: number) {
     const jump = blocks.findIndex((k) => k === "cart" || k === "barrel");
     if (jump >= 0 && Math.random() < 0.7) trail = jump;
   }
+  // Reserve a single moving barrel or a launch lane. Both leave an open route.
+  if (n % 12 === 6 || n % 12 === 2) {
+    blocks.fill(null);
+    row.rolling = (open + 1) % 3;
+    blocks[row.rolling] = "barrel";
+    trail = open;
+  } else if (rampRow(n)) {
+    blocks.fill(null);
+    row.ramp = true;
+    trail = open;
+  }
   row.trail = trail;
   row.arc = blocks[trail] === "cart" || blocks[trail] === "barrel";
   return row;
 }
+function rampRow(n: number) {
+  return n % 12 === 9;
+}
+export function barrelX(row: Row, ahead: number) {
+  const end = (row.rolling - 1) * c.lane;
+  const t = Math.max(0, Math.min(1, (ahead - 3) / 15));
+  return end + (row.rolling === 0 ? 1 : -1) * c.lane * t * t * (3 - 2 * t);
+}
+function rampLift(distance: number) {
+  const t = distance / c.flight;
+  return Math.max(0, 4 * c.rampHeight * t * (1 - t));
+}
 // The same track-space coordinates drive pickup tests and rendering.
 export function coinLead(row: Row, i: number) {
+  if (row.ramp) return (-(i + 1) * c.flight) / (coinsPerRow + 1);
   return ((row.arc ? 6 : 8) - i) * c.coinSpacing;
 }
 export function coinLift(row: Row, lead: number) {
+  if (row.ramp) return rampLift(-lead);
   const k = row.blocks[row.trail];
   if (k !== "cart" && k !== "barrel") return 0;
   const v = Math.min(
@@ -93,6 +126,7 @@ export function coinLift(row: Row, lead: number) {
   );
 }
 export function spacing(n: number) {
+  if (rampRow(n - 1)) return c.rowSpacing + c.flight;
   if (n <= intro.length) return c.rowSpacing;
   // Allow two full lateral moves plus a buffer even at the speed cap.
   const minimum = c.maxSpeed * (2 * c.laneSeconds + c.buffer) + 2 * c.hitDepth;
@@ -105,6 +139,9 @@ export class Run {
   rows = Array.from({ length: 6 }, (_, i) => generate(i));
   next = 6;
   farthest = this.rows[this.rows.length - 1].z;
+  closeCalls = 0;
+  laneAge = Infinity;
+  launch = -1;
   streak = 0;
   bonus = 0;
   magnet = 0;
@@ -155,7 +192,10 @@ export class Run {
         -1,
         Math.min(1, this.lane + (action === "left" ? -1 : 1)),
       );
-      if (this.lane * c.lane !== this.from) this.move = c.laneSeconds;
+      if (this.lane * c.lane !== this.from) {
+        this.move = c.laneSeconds;
+        this.laneAge = 0;
+      }
     } else if (action === "jump") {
       if (this.air >= 0 || this.drop > 0) return false;
       this.slide = 0;
@@ -163,6 +203,7 @@ export class Run {
       this.jumps++;
     } else {
       if (this.air >= 0) {
+        this.launch = -1;
         this.dropHeight = this.y;
         this.drop = c.drop;
         this.air = -1;
@@ -192,6 +233,7 @@ export class Run {
     this.distance += this.speed * dt;
     // Accrue only new points at the current multiplier. Missing a coin never erases score.
     this.bonus += (Math.floor(this.distance) - metres) * (this.multiplier - 1);
+    this.laneAge += dt;
     this.move = Math.max(0, this.move - dt);
     if (this.move < 1e-9) this.move = 0;
     const t = 1 - this.move / c.laneSeconds;
@@ -205,6 +247,14 @@ export class Run {
         this.slide = c.slide;
       }
       this.y = (this.dropHeight * this.drop) / c.drop;
+    } else if (this.launch >= 0) {
+      const traveled = this.distance - this.launch;
+      this.y = rampLift(traveled);
+      this.air = ((c.rise + c.fall) * traveled) / c.flight;
+      if (traveled >= c.flight) {
+        this.air = this.launch = -1;
+        this.y = 0;
+      }
     } else if (this.air >= 0) {
       this.air += dt;
       this.y =
@@ -229,12 +279,29 @@ export class Run {
     for (let i = 0; i < this.rows.length; i++) {
       const row = this.rows[i],
         d = row.z - this.distance;
-      if (d < -10) {
+      if (d < (row.ramp ? -c.flight - 2 : -10)) {
         this.farthest += spacing(this.next);
         recycle(row, this.next++, this.farthest);
         continue;
       }
       const lateral = Math.abs(this.x - (row.trail - 1) * c.lane);
+      if (
+        row.ramp &&
+        d <= 0 &&
+        d + this.speed * dt > 0 &&
+        lateral < c.pickup &&
+        this.y === 0
+      ) {
+        this.launch = row.z;
+        this.air = 0;
+        this.slide = 0;
+        this.jumps++;
+      }
+      if (row.dodged && d < -c.hitDepth) {
+        row.dodged = false;
+        this.bonus += c.closePoints;
+        this.closeCalls++;
+      }
       if (row.power && Math.abs(d) < c.powerReach && lateral < c.powerReach) {
         if (row.power === "magnet") this.magnet = c.magnetSeconds;
         else if (row.power === "faith") this.faith = c.faithSeconds;
@@ -267,7 +334,7 @@ export class Run {
           row.coins |= bit;
           this.pickupY = (row.pulling & bit ? this.y : lift) + c.coinHeight;
           this.streak++;
-          const value = this.blessing > 0 ? 2 : 1;
+          const value = (this.blessing > 0 ? 2 : 1) * (row.ramp ? 2 : 1);
           this.coins += value;
           this.bonus += (this.multiplier - 1) * c.coinPoints * value;
         }
@@ -275,13 +342,25 @@ export class Run {
       if (this.shield > 0 || Math.abs(d) > c.hitDepth) continue;
       for (let l = 0; l < row.blocks.length; l++) {
         const k = row.blocks[l];
-        if (!k || Math.abs(this.x - (l - 1) * c.lane) > c.hitWidth) continue;
+        if (!k) continue;
+        const center = row.rolling === l ? barrelX(row, d) : (l - 1) * c.lane;
         if (
           k === "pillar" ||
           (k === "cart" || k === "barrel"
             ? this.y < c.clearance
             : this.slide <= 0 || this.y > 0.1)
         ) {
+          if (Math.abs(this.x - center) > c.hitWidth) {
+            if (
+              d > c.hitDepth - this.speed * dt - 1e-8 &&
+              this.laneAge - (c.hitDepth - d) / this.speed <=
+                c.closeWindow + 1e-8 &&
+              Math.abs(this.from - center) <= c.hitWidth
+            )
+              row.dodged = true;
+            continue;
+          }
+          row.dodged = false;
           if (this.faith > 0) {
             this.faith = 0;
             this.shatters++;

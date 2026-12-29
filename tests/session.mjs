@@ -112,6 +112,7 @@ test("pause freezes movement and quiz time, timeout locks answers", () => {
   g.advance(30);
   assert.equal(g.run.distance, 0);
   g.pause(false);
+  g.advance(c.resumeSeconds);
   const index = ask(g);
   g.advance(9.9);
   g.pause(true);
@@ -119,6 +120,7 @@ test("pause freezes movement and quiz time, timeout locks answers", () => {
   g.answer(index);
   assert.equal(g.selected, null);
   g.pause(false);
+  g.advance(c.resumeSeconds);
   g.advance(0.1);
   g.answer(index);
   assert.equal(g.selected, -1);

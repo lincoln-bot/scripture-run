@@ -7,7 +7,7 @@ const paths = {
   volume: "M3 9h4l5-4v14l-5-4H3z M16 8q4 4 0 8 M19 4q7 8 0 16",
   mute: "M3 9h4l5-4v14l-5-4H3z M16 9l6 6 M22 9l-6 6",
   settings:
-    "M4 6h5m4 0h7M4 12h9m4 0h3M4 18h3m4 0h9 M9 4h4v4H9z M13 10h4v4h-4z M7 16h4v4H7z",
+    "M10 2h4l.6 2.6 2 .9 2.4-1.1 2 3.5-2 1.8v4.6l2 1.8-2 3.5-2.4-1.1-2 .9L14 22h-4l-.6-2.6-2-.9L5 19.6l-2-3.5 2-1.8V9.7L3 7.9l2-3.5 2.4 1.1 2-.9z M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0",
   next: "M9 5l7 7-7 7",
   prev: "M15 5l-7 7 7 7",
   back: "M19 12H5m6-6-6 6 6 6",
@@ -164,6 +164,29 @@ export function Settings({
             <Icon name="close" />
           </button>
         </div>
+        {(["music", "sfx"] as const).map((key) => {
+          const level = Math.round(
+            100 * (key === "music" ? sound.musicLevel : sound.sfxLevel),
+          );
+          const label = key === "music" ? "Music" : "SFX";
+          return (
+            <label className="volume-control" key={key}>
+              {label}
+              <input
+                type="range"
+                aria-label={label}
+                min={0}
+                max={100}
+                value={level}
+                onChange={(e) => {
+                  sound.setVolume(key, e.currentTarget.valueAsNumber / 100);
+                  refresh();
+                }}
+              />
+              <span>{level}%</span>
+            </label>
+          );
+        })}
         <button className="option" onClick={mute}>
           Sound<strong>{muted ? "Off" : "On"}</strong>
         </button>
@@ -179,7 +202,17 @@ export function Settings({
           Trip voice<strong>{sound.short ? "Jesus!" : "Lord, help me!"}</strong>
         </button>
         <button className="option quality" disabled={!capable} onClick={flip}>
-          Graphics<strong>{low ? "Low" : "High"}</strong>
+          Graphics<strong>{low ? "Battery Saver" : "High"}</strong>
+        </button>
+        <button
+          className="option"
+          onClick={() => {
+            sound.vibration = !sound.vibration;
+            remember("noVibration", !sound.vibration);
+            refresh();
+          }}
+        >
+          Vibration<strong>{sound.vibration ? "On" : "Off"}</strong>
         </button>
         <p>
           {low

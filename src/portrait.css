@@ -432,7 +432,7 @@ main[data-phase="gameOver"] .song-toast {
   opacity: var(--night, 0);
   background:
     radial-gradient(
-      circle at 70% 16%,
+      circle at 68% 22%,
       #ffffe5 0 2.7dvh,
       #c5daff55 2.85dvh,
       transparent 11dvh
@@ -621,4 +621,82 @@ main[data-phase="gameOver"] .song-toast {
 .card-image a:focus-visible,
 .card-image a:hover {
   outline: 2px solid #fff;
+}
+.volume-control {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 52px minmax(0, 1fr) 46px;
+  gap: 12px;
+  color: #ffdf95;
+}
+.volume-control span {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.volume-control input {
+  accent-color: #ffca62;
+  width: 100%;
+  height: 48px;
+  touch-action: none;
+}
+.studio-hints {
+  position: absolute;
+  inset: 24% 0 auto;
+  pointer-events: none;
+  text-align: center;
+}
+#swipe-coach,
+#close-call {
+  width: fit-content;
+  margin: auto;
+  padding: 7px 18px;
+  color: #fff3c1;
+  background: #2c142be6;
+  border: 1px solid #ffcf68;
+  border-radius: 30px;
+  font-size: clamp(19px, 3.3dvh, 26px);
+  text-shadow: 0 2px 3px #37121a;
+}
+#close-call {
+  opacity: 0;
+  color: #ffda60;
+}
+#resume-count {
+  background: #160b2066;
+  place-items: center;
+  padding: 0;
+  font-size: 92px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #swipe-coach {
+    animation: gesture 0.8s ease-out infinite;
+  }
+  #swipe-coach[data-dir="up"] {
+    --dy: -16px;
+  }
+  #swipe-coach[data-dir="down"] {
+    --dy: 16px;
+  }
+  #swipe-coach[data-dir="right"] {
+    --dx: 19px;
+  }
+  #swipe-coach[data-dir="left"] {
+    --dx: -19px;
+  }
+}
+@keyframes gesture {
+  0%,
+  100% {
+    opacity: 0.8;
+  }
+  60% {
+    opacity: 1;
+    transform: translate(var(--dx, 0), var(--dy, 0));
+  }
+}
+#swipe-coach[data-now="true"] {
+  background: #ffda78;
+  color: #361e21;
+  text-shadow: none;
+  animation: none;
 }

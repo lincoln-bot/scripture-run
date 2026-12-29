@@ -10,7 +10,11 @@ Left and right always change lanes on the straight course.
 
 Run straight into the first barrel to try the quiz. Tap an option or press 1–4. A correct answer clears obstacles within 25 units, starts a 1.5-second countdown and grants two seconds of protection. A wrong answer, timeout or third crash ends the run. Base score is one point per whole metre plus ten per coin. Collect 9 consecutive shekels for 2× points and 18 for 3×. A miss resets the multiplier without taking back points.
 
-The sky shifts from morning to amber sunset at 500 m and torchlit night at 1,000 m, returning to morning at 1,500 m. Follow the glowing orbs during clear stretches. Shekel Magnet pulls in nearby coins for 8 seconds. Shield of Faith absorbs one hit within 10 seconds. The 2× Blessing doubles coins for 10 seconds, including magnetic pickups. Timers count running time only. Tune these values in `src/config.ts`.
+Jerusalem opens into the Red Sea crossing at 750 m. The road reaches Mount Sinai at 1,500 m and stays in torchlit twilight. The first run shows swipe tips that highlight when to move. After a pause, a three-second countdown freezes play and quiz timers.
+
+Rolling barrels settle into their target lane before impact. Run onto a golden ramp for a 12 m flight with double-value coins. A lane change within 150 ms of a hit earns 50 points after clearing the obstacle.
+
+Follow the glowing orbs during clear stretches. Shekel Magnet pulls in nearby coins for 8 seconds. Shield of Faith absorbs one hit within 10 seconds. The 2× Blessing doubles coins for 10 seconds, including magnetic pickups. Timers count running time only. Tune these values in `src/config.ts`.
 
 Tap the runner's name on the menu. Swipe or use arrows to preview each character. Unlocking a runner immediately spends banked coins and selects them. Returning to an unlocked runner is free. Each character has identical speed, timing and hitboxes.
 
@@ -47,7 +51,7 @@ Place optional MP3s in public/audio and restart Vite or rebuild. The filenames b
 - src/game.ts holds the track and movement simulation. src/config.ts holds timings and score values. src/data/characters.ts defines chasers, prices and names.
 - localStorage holds coins, high score, runner selection and unlocks in covenant.totals. A completed run deposits once. A purchase saves ownership and balance together. The game reads earlier saves with no roster. covenant.seen stores the remaining shuffled deck and the last ID drawn. Old lists of previously seen IDs are migrated on load.
 - The 200-question deck starts with an easy question and mixes all three difficulty levels. A successful first revive moves an unseen hard question to the front when possible, then prefers medium if no hard ones remain. A hard first question includes a clue. The deck only refills when exhausted. See QUESTIONS_REVIEW.md.
-- Settings offers High and Low. High enables shadow mapping, floating-point bloom and dust. Low uses one render pass, contact shading and up to 1× resolution. Resolution adapts to frame times every 90 running frames. The app loads the active pair of GLBs on demand and reuses scene geometry, obstacles and instanced coins.
+- Settings saves Music and SFX volume, vibration and the choice of High or Battery Saver. High enables shadow mapping, floating-point bloom and dust. Battery Saver uses one render pass, contact shading and up to 1× resolution. Resolution adapts to frame times every 90 running frames. The app loads the active pair of GLBs on demand and reuses scene geometry, obstacles and instanced coins.
 - All art assets ship locally. See [CREDITS.md](CREDITS.md) for source links and licenses. Rebuild the human rigs with `node tools/build-runners.mjs` followed by `node tools/build-runners.mjs --compact` for mobile models and guards. Run phase advances once per 6.4 world units. Lane lean blends on the live body transform. The chaser is visible during crashes and for the two protected seconds after a revive, retreating during the last half second. To rebuild the animal, chariot and wave models, run `node tools/build-chasers.mjs` from the project root.
 
 ## Tuning a run

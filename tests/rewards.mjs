@@ -112,6 +112,7 @@ test("blessing doubles the wallet, not the streak count; paused timers and quiz 
   g.advance(2);
   assert.equal(r.blessing, 10);
   g.pause(false);
+  g.advance(c.resumeSeconds);
   g.advance(3.3);
   assert.equal(r.coins, 18);
   assert.equal(r.streak, 9);

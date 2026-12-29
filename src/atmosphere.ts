@@ -1,5 +1,6 @@
 import * as T from "three";
 import { config as c } from "./config";
+import { transition } from "./biomes";
 import { batch } from "./models";
 import { powers, type Power } from "./game";
 
@@ -103,7 +104,13 @@ export function atmosphere(
     rim: T.DirectionalLight,
     calm: boolean,
   ) {
-    const cycle = d / c.phaseMetres,
+    // Keep the day cycle until the climb, then hold the mountain in twilight.
+    const climb = transition(d, c.sinaiStart);
+    const cycle = T.MathUtils.lerp(
+        Math.min(d / c.phaseMetres, 2.99),
+        2.31,
+        climb,
+      ),
       i = Math.floor(cycle) % 3;
     const a = phases[i],
       b = phases[(i + 1) % 3],
@@ -111,7 +118,12 @@ export function atmosphere(
     const night = i === 1 ? t : i === 2 ? 1 - t : 0;
     if (last === d) return;
     last = d;
-    lights.update(d, night, calm);
+    const crossing = transition(d, c.seaStart) - climb;
+    lights.root.visible = crossing < 1;
+    if (lights.root.visible) {
+      lights.root.position.y = -2 * crossing;
+      lights.update(d, night * (1 - crossing), calm);
+    }
     fog.color.lerpColors(a.fog, b.fog, t);
     sun.color.lerpColors(a.key, b.key, t);
     sun.intensity = T.MathUtils.lerp(a.sun, b.sun, t);

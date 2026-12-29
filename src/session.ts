@@ -36,6 +36,9 @@ function shuffled<T>(source: T[]) {
 export class Session {
   phase: Phase = "menu";
   paused = false;
+  resumeLeft = 0;
+  tutorial = false;
+  private first = true;
   run = new Run();
   revives = 0;
   remaining = 0;
@@ -60,6 +63,7 @@ export class Session {
     this.store = store;
     this.emit = emit;
     this.notify = notify;
+    this.first = !read(store, "scripture.tutorial");
     const stats = read(store, totalsKey);
     this.bank = Number.isSafeInteger(stats?.coins) ? stats.coins : 0;
     this.high = Number.isSafeInteger(stats?.high) ? stats.high : 0;
@@ -120,7 +124,7 @@ export class Session {
     return this.question?.correctIndex === this.selected;
   }
   get active() {
-    return !this.paused && this.phase === "running";
+    return !this.paused && !this.resumeLeft && this.phase === "running";
   }
   private enter(phase: Phase, duration = 0) {
     this.phase = phase;
@@ -129,6 +133,12 @@ export class Session {
   }
   start(menu = false) {
     if (this.phase !== "menu" && this.phase !== "gameOver") return;
+    this.resumeLeft = 0;
+    this.tutorial = !menu && this.first;
+    if (this.tutorial) {
+      this.first = false;
+      this.save("scripture.tutorial", true);
+    }
     this.run = new Run();
     this.isNewRecord = false;
     this.revives = 0;
@@ -139,6 +149,10 @@ export class Session {
   }
   pause(value: boolean) {
     if (this.phase === "menu" || this.phase === "gameOver") return;
+    if (this.paused && !value) {
+      if (this.phase === "countdown") this.remaining = c.countdown;
+      else this.resumeLeft = c.resumeSeconds;
+    }
     this.paused = value;
     this.run.queue.length = 0;
     this.notify();
@@ -187,6 +201,7 @@ export class Session {
     if (
       this.phase !== "quiz" ||
       this.paused ||
+      this.resumeLeft > 0 ||
       this.selected !== null ||
       !Number.isInteger(index) ||
       index < -1 ||
@@ -230,6 +245,11 @@ export class Session {
   advance(dt: number) {
     if (this.paused || this.phase === "menu" || this.phase === "gameOver")
       return;
+    if (this.resumeLeft > 0) {
+      this.resumeLeft = Math.max(0, this.resumeLeft - dt);
+      if (!this.resumeLeft) this.notify();
+      return;
+    }
     if (this.phase === "running") {
       this.run.advance(dt);
       if (this.run.hit) this.crash();
