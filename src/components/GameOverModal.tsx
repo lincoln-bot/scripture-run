@@ -1,0 +1,172 @@
+import { useEffect, useRef, useState } from "react";
+import type { Session } from "../session";
+import {
+  challenge,
+  generateShareCard,
+  type CardStats,
+} from "../utils/shareCardGenerator";
+
+export function GameOverModal({ game }: { game: Session }) {
+  const { run } = game;
+  // Freeze the finished run. Never read a restarted game's counters during a share.
+  const [stats] = useState<CardStats>(() => ({
+    hero: game.runner,
+    score: game.score,
+    distance: run.distance,
+    coins: run.coins,
+    revives: game.revives,
+    isNewRecord: game.isNewRecord,
+  }));
+  const [card, setCard] = useState<{ file: File; url: string }>();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [attempt, retry] = useState(0);
+  const [notice, notify] = useState("");
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    let gone = false,
+      url = "";
+    generateShareCard(stats)
+      .then((file) => {
+        if (gone) return;
+        url = URL.createObjectURL(file);
+        setCard({ file, url });
+      })
+      .catch(() => {
+        if (!gone) setFailed(true);
+      });
+    return () => {
+      gone = true;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [stats, attempt]);
+  useEffect(() => {
+    if (!notice) return;
+    const id = setTimeout(() => notify(""), 4200);
+    return () => clearTimeout(id);
+  }, [notice]);
+  async function share() {
+    if (!card || busy) return;
+    setBusy(true);
+    notify("");
+    const files = [card.file],
+      text = challenge(stats);
+    try {
+      try {
+        if (navigator.share && navigator.canShare?.({ files })) {
+          await navigator.share({
+            files,
+            title: "Covenant Run High Score",
+            text,
+          });
+          return;
+        }
+      } catch (error) {
+        if (error instanceof Error && error.name === "AbortError") return;
+      }
+      const link = document.createElement("a");
+      link.href = card.url;
+      link.download = card.file.name;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      try {
+        await navigator.clipboard.writeText(text);
+        notify("Score card saved & link copied! Ready to post.");
+      } catch {
+        notify(
+          "Download started. Clipboard unavailable. The game link is on your card.",
+        );
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="veil">
+      <article className="card result-card text-center">
+        <div className="label">
+          {game.runner.name} · {game.revives} / 2 revives
+        </div>
+        <h2 className="over">Game Over</h2>
+        <div className="totals">
+          {[
+            ["Distance", Math.floor(run.distance) + " m"],
+            ["Coins", run.coins],
+            ["Score", game.score],
+            ["High score", game.high],
+          ].map(([key, val]) => (
+            <div key={key}>
+              {key}
+              <strong>{val}</strong>
+            </div>
+          ))}
+        </div>
+        {game.storageFailed && (
+          <p>Browser storage unavailable. Progress is temporary.</p>
+        )}
+        {failed ? (
+          <button
+            className="share-action"
+            onClick={() => {
+              setFailed(false);
+              retry((n) => n + 1);
+            }}
+          >
+            Retry creating score card
+          </button>
+        ) : (
+          <>
+            <button
+              className="share-action"
+              data-record={stats.isNewRecord}
+              disabled={!card || busy}
+              onClick={share}
+            >
+              {stats.isNewRecord && <small>★ New high score ★</small>}
+              <span>📲 Share Score to WhatsApp / Status</span>
+            </button>
+            <button
+              className="preview-card"
+              disabled={!card}
+              onClick={() => dialog.current?.showModal()}
+            >
+              {card && <img src={card.url} alt="" width="22" height="39" />}
+              Preview Card
+            </button>
+            <dialog
+              ref={dialog}
+              className="share-dialog"
+              aria-label="Score card preview"
+              onClick={(e) => {
+                if (e.target === dialog.current) dialog.current.close();
+              }}
+              onKeyDown={(e) => e.stopPropagation()}
+            >
+              {card && (
+                <img
+                  src={card.url}
+                  alt={`${stats.hero.name}, ${stats.score} points, ${Math.floor(stats.distance)} metres, ${stats.coins} shekels, ${stats.revives} revives`}
+                />
+              )}
+              <button onClick={() => dialog.current?.close()}>
+                Close Preview
+              </button>
+            </dialog>
+          </>
+        )}
+        {notice && (
+          <div role="status" className="share-toast">
+            {notice}
+          </div>
+        )}
+        <button className="start" onClick={() => game.start()}>
+          <span>Run Again</span>
+        </button>
+        <button className="menu" onClick={() => game.start(true)}>
+          Menu
+        </button>
+      </article>
+    </div>
+  );
+}

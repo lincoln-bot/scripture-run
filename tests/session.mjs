@@ -268,3 +268,22 @@ test("all eight heroes retain purchases after reloading and reselecting", () => 
   }
   assert.equal(new Session(store).unlocked.size, 8);
 });
+
+test("only a strictly better finished run gets a record card", () => {
+  const g = new Session(storage());
+  for (const [score, record] of [
+    [32, true],
+    [32, false],
+    [6, false],
+    [33, true],
+  ]) {
+    g.start();
+    assert.equal(g.isNewRecord, false);
+    g.run.distance = score;
+    g.revives = c.maxRevives;
+    g.crash();
+    g.advance(c.caught);
+    assert.equal(g.phase, "gameOver");
+    assert.equal(g.isNewRecord, record);
+  }
+});

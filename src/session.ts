@@ -47,6 +47,7 @@ export class Session {
   unlocked = new Set<string>(["David"]);
   bank: number;
   high: number;
+  isNewRecord = false;
   storageFailed = false;
   private store: Store;
   private emit: (name: Sound) => void;
@@ -129,6 +130,7 @@ export class Session {
   start(menu = false) {
     if (this.phase !== "menu" && this.phase !== "gameOver") return;
     this.run = new Run();
+    this.isNewRecord = false;
     this.revives = 0;
     this.question = null;
     this.selected = null;
@@ -251,6 +253,7 @@ export class Session {
         break;
       case "caught":
         this.bank += this.run.coins;
+        this.isNewRecord = this.score > this.high;
         this.high = Math.max(this.high, this.score);
         this.storeProgress();
         this.enter("gameOver");

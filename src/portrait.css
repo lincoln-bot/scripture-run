@@ -486,3 +486,111 @@ main[data-phase="gameOver"] .song-toast {
     padding: 2px 8px;
   }
 }
+
+.result-card .share-action {
+  display: grid;
+  place-content: center;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 3px;
+  border-radius: 15px;
+  border: 2px solid #ffd47a;
+  background: linear-gradient(#118751, #045635);
+  color: white;
+  text-shadow: 0 2px 3px #043a24;
+  font-size: clamp(16px, 5.35vw, 22px);
+  line-height: 1.2;
+  box-shadow:
+    0 2px 15px #2bfa8736,
+    inset 0 2px #ffffff38;
+}
+.share-action small {
+  font-size: 15px;
+  color: #ffeb9f;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .share-action[data-record="true"]:enabled {
+    animation: record-glow 1.3s ease-in-out 3;
+  }
+}
+@keyframes record-glow {
+  50% {
+    box-shadow:
+      0 0 19px #ffc557ab,
+      inset 0 0 15px #43ff8e82;
+  }
+}
+.preview-card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 48px;
+  margin: 5px auto 9px;
+  padding: 2px 18px;
+  color: #ffdc99;
+}
+.preview-card img {
+  border-radius: 4px;
+  border: 1px solid #ffc277;
+}
+.share-dialog {
+  margin: auto;
+  background: #281627;
+  color: #ffdc99;
+  border: 1px solid #ffd47a;
+  border-radius: 15px;
+  padding: 0;
+  overflow: hidden;
+  max-height: 96dvh;
+}
+.share-dialog::backdrop {
+  background: #100818ed;
+}
+.share-dialog img {
+  display: block;
+  max-width: 90vw;
+  max-height: calc(94dvh - 56px);
+  width: auto;
+  height: auto;
+}
+.share-dialog button {
+  min-height: 50px;
+  width: 100%;
+}
+.share-toast {
+  position: fixed;
+  inset: auto 12px max(18px, env(safe-area-inset-bottom));
+  margin: auto;
+  max-width: 400px;
+  padding: 14px;
+  background: #113933;
+  color: #fff6dc;
+  border: 1px solid #ffdb95;
+  border-radius: 14px;
+  pointer-events: none;
+}
+@media (max-height: 720px) {
+  .result-card.card {
+    padding: 13px 16px;
+  }
+  .result-card .totals {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 5px;
+    margin: 6px 0 10px;
+  }
+  .result-card .totals div {
+    margin: 0;
+    padding: 4px;
+    min-height: 38px;
+    gap: 0;
+    flex-direction: column;
+  }
+  .result-card .preview-card,
+  .result-card .menu {
+    margin: 3px auto;
+  }
+}

@@ -1,3 +1,4 @@
+import { GameOverModal } from "./components/GameOverModal";
 import React, { useEffect, useMemo, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { Canvas, useFrame } from "@react-three/fiber";
@@ -1111,36 +1112,7 @@ function App() {
       ) : phase === "caught" ? (
         <div className="call">Caught!</div>
       ) : phase === "gameOver" ? (
-        <div className="veil">
-          <article className="card result-card text-center">
-            <div className="label">
-              {game.runner.name} · {game.revives} / 2 revives
-            </div>
-            <h2 className="over">Game Over</h2>
-            <div className="totals">
-              {[
-                ["Distance", Math.floor(run.distance) + " m"],
-                ["Coins", run.coins],
-                ["Score", game.score],
-                ["High score", game.high],
-              ].map(([key, val]) => (
-                <div key={key}>
-                  {key}
-                  <strong>{val}</strong>
-                </div>
-              ))}
-            </div>
-            {game.storageFailed && (
-              <p>Browser storage unavailable. Progress is temporary.</p>
-            )}
-            <button className="start" onClick={() => game.start()}>
-              <span>Run Again</span>
-            </button>
-            <button className="menu" onClick={() => game.start(true)}>
-              Menu
-            </button>
-          </article>
-        </div>
+        <GameOverModal game={game} />
       ) : null}
     </main>
   );
