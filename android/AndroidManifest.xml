@@ -1,0 +1,23 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.lincolnrunatsa.scripturerun" android:versionCode="1" android:versionName="1.0.0">
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.VIBRATE"/>
+    <application android:theme="@style/Game" android:label="Scripture Run"
+        android:allowBackup="false" android:hardwareAccelerated="true"
+        android:usesCleartextTraffic="false" android:icon="@mipmap/launcher"
+        android:roundIcon="@mipmap/launcher">
+        <activity android:name=".RunnerActivity" android:exported="true"
+            android:screenOrientation="portrait" android:launchMode="singleTop"
+            android:configChanges="orientation|keyboardHidden|screenSize|smallestScreenSize|uiMode"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+        <provider android:name=".CardProvider" android:authorities="com.lincolnrunatsa.scripturerun.cards"
+            android:exported="false" android:grantUriPermissions="true"/>
+    </application>
+</manifest>
