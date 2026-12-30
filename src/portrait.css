@@ -73,6 +73,19 @@ main[data-phase] {
     width: 14px;
     height: 14px;
   }
+  /* Keep the exact metre and coin counts readable on six-digit runs. */
+  .raceHud .ledger.long-run {
+    container-type: inline-size;
+  }
+  .ledger.long-run #score {
+    font-size: min(7.1cqw, 23px);
+  }
+  .ledger.long-run .smallStats div {
+    font-size: min(6.6cqw, 20px);
+  }
+  .ledger.long-run .smallStats i {
+    display: none;
+  }
   .ledger .smallStats div:first-child {
     order: 1;
   }

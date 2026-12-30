@@ -65,9 +65,9 @@ export function finishArch() {
     mesh,
     update(distance: number, running: boolean, camera: T.PerspectiveCamera) {
       const gap = target - distance;
-      mesh.position.z = -gap;
       mesh.visible = running && gap > -1.4 && gap < 46;
       if (!running || gap > 48 || gap < -3) return;
+      mesh.position.z = -gap;
       const el = document.getElementById("rival-label");
       if (!el) return;
       el.hidden = gap < 1 || gap > 39;

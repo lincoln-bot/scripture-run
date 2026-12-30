@@ -21,12 +21,18 @@ export function track(
       { length: Math.ceil((reach + 12) / length) + 1 },
       () => template.clone(),
     );
+    // The original geometry runs from -length to 0. Anchor the group
+    // near its leading edge so its origin wraps at +20 without a seam.
+    const shift = length + 12 - c.recycleBehind;
+    // Each template owns its geometry, shared by all its pooled copies.
+    for (const mesh of template.children)
+      if (mesh instanceof T.Mesh) mesh.geometry.translate(0, 0, shift);
     root.add(...tiles);
     return (distance: number, sea = 0, sinai = 0, calm = false) => {
       const start = (distance % length) + 12;
       for (let i = 0; i < tiles.length; i++) {
         const z = start - i * length;
-        tiles[i].position.z = z;
+        tiles[i].position.z = z - shift;
         const tile = tiles[i];
         tile.visible = z >= -reach;
         if (kind === "city") {

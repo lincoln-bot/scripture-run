@@ -33,6 +33,10 @@ Tap the runner's name on the menu. Swipe or use arrows to preview each character
 | Peter | 1,000 cumulative metres in the Red Sea | Storm Wave |
 | Gideon | 3 Gideon Torches | Midianite Guards |
 
+## Incoming trials
+
+A red strip marks the threatened lane 1.2 seconds before a fiery roller arrives. Jump when the warning turns gold to earn **+75 Overcame Trial!** Sliding fails. Changing lanes or absorbing the hit with a shield gives no jump bonus. Trials reserve open road away from ramps, arches and chaser surges. Tune the warning, speed, points and spacing in `src/config.ts`.
+
 ## Faith and chaser surges
 
 Collect 25 individual coins to fill Faith. Tap the illuminated meter, double-tap the play surface or press **F**. The gallery describes the selected power. Powers last five seconds of play, except Deborah’s six-second slowdown. Charging resumes after the power ends. Bonus payouts do not fill the meter.
@@ -84,6 +88,7 @@ The production build also creates `/android.html`. This page includes the compil
 
 ## Browser checks
 
+- `node check-trial.mjs` checks the warning, jump, bonus, 100 km simulation, local scene bounds and audio cleanup on development port 3944. Repeat with `SAFE=1` for compatibility mode.
 - `node check-touch.mjs` exercises held and consecutive swipes, jumping and fast drops against the dev server on port 3553.
 - `node check-speed.mjs` samples opening frame times on port 3554. Set `URL` to select a build or renderer and `LONG=1` for the first 100 metres.
 

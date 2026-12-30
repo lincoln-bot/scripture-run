@@ -95,7 +95,13 @@ test("busy sections have breaks and a continuous route at the cap", () => {
     const delta = open - r.lane;
     for (let i = 0; i < Math.abs(delta); i++)
       r.input(delta > 0 ? "right" : "left");
-    r.advance((row.z + c.hitDepth + 0.05 - r.distance) / c.maxSpeed);
+    const end = row.z + c.hitDepth + 0.05;
+    // Follow the same walkable route, jumping only for a telegraphed trial.
+    while (r.distance < end - 1e-7 && !r.hit) {
+      if (r.trial.active && r.trial.remaining <= c.rise && r.air < 0)
+        r.input("jump");
+      r.advance(Math.min(1 / 60, (end - r.distance) / c.maxSpeed));
+    }
     assert.equal(r.hit, null);
     assert.equal(r.lane, open);
     last = row.z;
@@ -145,6 +151,8 @@ test("row pool reuses block arrays and resets coins when recycled", () => {
   r.rows[0].coins = 511;
   r.shield = 20;
   r.advance(3);
+  assert.equal(r.rows[0].z, c.firstRow);
+  r.advance(1);
   assert.ok(r.rows[0].z > 100);
   assert.equal(r.rows[0].coins, 0);
   r.rows.forEach((row, i) => assert.equal(row.blocks, pool[i]));

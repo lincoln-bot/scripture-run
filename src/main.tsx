@@ -1,3 +1,4 @@
+import { trialFx } from "./trialFx";
 import { phone, phoneParticles, maxDelta, motionBudget } from "./performance";
 import { faithFx, syncPowerHUD } from "./faithFx";
 import { signatures } from "./data/characters";
@@ -132,6 +133,8 @@ function world({
   const scene = new T.Group();
   const path = track(paving, walls, compact);
   scene.add(path.root);
+  const trials = trialFx();
+  scene.add(trials.root);
   const powers = faithFx();
   scene.add(powers.root);
   const arch = finishArch();
@@ -216,6 +219,7 @@ function world({
     scene,
     arch,
     powers,
+    trials,
     shadow,
     chaserShadow,
     footprints,
@@ -258,6 +262,7 @@ function Course({
     scene,
     arch,
     powers,
+    trials,
     shadow,
     chaserShadow,
     footprints,
@@ -291,6 +296,7 @@ function Course({
     const dt = Math.min(maxDelta, elapsed);
     const before = game.run;
     const { scrolls, torches, survivors, smashed } = before.events;
+    const cleared = before.trial.cleared;
     const oldDistance = before.distance;
     const prevPhase = game.phase,
       closeCalls = before.closeCalls;
@@ -414,6 +420,7 @@ function Course({
         smashed,
       );
     }
+    trials.update(run.trial, active, calm);
     powers.update(run, phase !== "menu" && phase !== "gameOver");
     if (active && game.tutorial) {
       const hint = document.getElementById("swipe-coach");
@@ -474,6 +481,7 @@ function Course({
       )
         fx.dust.fire(run.x + (stride % 2 ? 0.14 : -0.14), 0.09, low ? 2 : 4);
       if (
+        before.trial.cleared > cleared ||
         before.activations !== activations ||
         before.events.smashed > smashed ||
         before.events.survivors > survivors
@@ -604,9 +612,14 @@ function Course({
       // Retract the solid obstacles through the pavement immediately after
       // clearance. Limit foreground travel independently of running speed.
       const progress = passProgress(gap, run.velocity);
-      group.position.set(0, -2.25 * progress, Math.min(gap, c.hitDepth + 0.24));
+
       group.visible = progress < 1 && gap > (art.compact ? -47 : -69);
       if (group.visible) {
+        group.position.set(
+          0,
+          -2.25 * progress,
+          Math.min(gap, c.hitDepth + 0.24),
+        );
         ramp.visible = row.ramp;
         ramp.position.x = (row.trail - 1) * c.lane;
         barrel.visible =
@@ -1189,6 +1202,7 @@ function App() {
             </span>
             <small>{signatures[runner.name][0]}</small>
           </button>
+          <div id="trial-alert" role="alert" />
           <div id="surge-warning" role="alert" />
           <div id="faith-toast" role="status" />
         </>

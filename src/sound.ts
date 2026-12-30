@@ -1,3 +1,4 @@
+import { OneShots } from "./utils/oneShots";
 import { Playlist } from "./utils/soundManager";
 import type { Phase } from "./session";
 declare const __OVERRIDES__: string[];
@@ -65,6 +66,7 @@ class AudioEngine {
   private master?: GainNode;
   private music?: GainNode;
   private playing = true;
+  private shots = new OneShots();
   private voice?: AudioBufferSourceNode;
   private voiceTimer = 0;
   private speaking = false;
@@ -213,10 +215,14 @@ class AudioEngine {
       this.short ? "jesus.mp3" : "lord-help-me.mp3",
     );
     if (buffer && this.ctx) {
-      const voice = (this.voice = this.ctx.createBufferSource());
+      const voice = this.ctx.createBufferSource();
       voice.buffer = buffer;
-      voice.connect(this.effects!);
-      voice.start();
+      if (
+        this.shots.play(voice, this.effects!, undefined, 0, undefined, () => {
+          if (this.voice === voice) this.voice = undefined;
+        })
+      )
+        this.voice = voice;
     } else if (window.speechSynthesis) {
       const utterance = new SpeechSynthesisUtterance(lines[Number(this.short)]);
       utterance.lang = "en-US";
@@ -244,7 +250,8 @@ class AudioEngine {
       const ctx = this.ctx;
       if (this.muted || !this.sfxLevel) return;
       if (name === "trip") this.say();
-      if (!ctx) return;
+      if (ctx?.state !== "running" || this.shots.count >= this.shots.limit)
+        return;
       const tone = (
         start: number,
         end: number,
@@ -262,10 +269,7 @@ class AudioEngine {
         gain.gain.setValueAtTime(0.0001, t);
         gain.gain.linearRampToValueAtTime(vol, t + 0.008);
         gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
-        oscillator.connect(gain);
-        gain.connect(this.effects!);
-        oscillator.start(t);
-        oscillator.stop(t + duration);
+        this.shots.play(oscillator, this.effects!, gain, t, t + duration);
       };
       switch (name) {
         case "coin": {
@@ -312,9 +316,7 @@ class AudioEngine {
           160,
           ctx.currentTime + length,
         );
-        noise.connect(filter);
-        filter.connect(this.effects!);
-        noise.start();
+        this.shots.play(noise, this.effects!, filter);
       }
     } catch {
       /* Audio is optional on restricted WebViews. */

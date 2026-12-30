@@ -149,7 +149,10 @@ export function feedback() {
       }
     }
     const value = String(score);
-    if (points.textContent !== value) points.textContent = value;
+    if (points.textContent !== value) {
+      points.textContent = value;
+      points.closest(".ledger")?.classList.toggle("long-run", score >= 100000);
+    }
     return true;
   }
   function badge(id: string, label: string) {

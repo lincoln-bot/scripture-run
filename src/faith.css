@@ -127,3 +127,44 @@
 main[data-phase="running"] .song-toast:has(~ .reward-strip span:not([hidden])) {
   display: none;
 }
+
+#trial-alert {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + clamp(110px, 16dvh, 144px));
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  padding: 7px 16px;
+  background: linear-gradient(#a93213, #631029);
+  color: #fff5c3;
+  border: 2px solid #ffb03a;
+  box-shadow:
+    0 3px 8px #330a21a0,
+    0 0 14px #ff731f8c;
+  text-shadow: 0 1px 2px #641016;
+  font:
+    700 clamp(15px, 4.6vw, 19px)/1.15 "Barlow Condensed",
+    sans-serif;
+  letter-spacing: 0.035em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+#trial-alert:empty {
+  display: none;
+}
+#trial-alert.urgent {
+  background: #ffcd54;
+  color: #45102a;
+  text-shadow: none;
+  border-color: #fff6c1;
+}
+#trial-alert.overcome {
+  background: #352038;
+  color: #ffde77;
+  border-color: #ffcf55;
+}
+@media (orientation: landscape) {
+  #trial-alert {
+    top: calc(env(safe-area-inset-top) + 66px);
+  }
+}

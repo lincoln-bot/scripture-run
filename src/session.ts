@@ -188,6 +188,7 @@ export class Session {
   crash() {
     if (!this.active || this.run.shield > 0) return;
     this.run.queue.length = 0;
+    this.run.trial.cancel();
     this.run.events.cancelSurge(this.run.rows);
     if (this.progress.sea !== this.seaSaved) this.persistQuests();
     if (this.revives >= c.maxRevives) {

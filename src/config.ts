@@ -12,6 +12,15 @@ export const config = {
   slide: 0.5,
   startSpeed: 11.5,
   maxSpeed: 21,
+  get speedLimit() {
+    return this.startSpeed * 2.2;
+  }, // absolute cap, including temporary boosts
+  recycleBehind: 20,
+  trialFirst: 170,
+  trialInterval: 225,
+  trialWarning: 1.2,
+  trialSpeed: 32,
+  trialPoints: 75,
   acceleration: 0.23,
   firstRow: 21,
   rowSpacing: 18,

@@ -1,3 +1,4 @@
+import { IncomingTrial, INCOMING_TRIAL } from "./trial.ts";
 import { FaithEvents } from "./faith.ts";
 import type { Hero } from "./data/characters.ts";
 import { config as c } from "./config.ts";
@@ -16,6 +17,7 @@ export type Row = {
   power: Power | null;
   missed: number;
   pulling: number;
+  // Course marker in JS double precision. Only the difference to distance goes to the GPU.
   z: number;
   blocks: (Kind | null)[];
   trail: number;
@@ -143,19 +145,21 @@ export function spacing(n: number) {
   if (rampRow(n - 1)) return c.rowSpacing + c.flight;
   if (n <= intro.length) return c.rowSpacing;
   // Allow two full lateral moves plus a buffer even at the speed cap.
-  const minimum = c.maxSpeed * (2 * c.laneSeconds + c.buffer) + 2 * c.hitDepth;
+  const minimum =
+    c.speedLimit * (2 * c.laneSeconds + c.buffer) + 2 * c.hitDepth;
   return Math.max(
     minimum,
     c.rowSpacing + (Math.random() * 2 - 1) * c.spacingVariation,
   );
 }
 export class Run {
+  readonly trial = new IncomingTrial();
   events: FaithEvents;
   constructor(hero: Hero = "David") {
     this.events = new FaithEvents(hero);
   }
   get velocity() {
-    return this.speed * this.events.pace;
+    return Math.min(c.speedLimit, this.speed * this.events.pace);
   }
 
   rows = Array.from({ length: 6 }, (_, i) => generate(i));
@@ -196,7 +200,7 @@ export class Run {
   drop = 0;
   dropHeight = 0;
   shield = 0;
-  hit: Kind | null = null;
+  hit: Kind | typeof INCOMING_TRIAL | null = null;
   queue: { action: Action; left: number }[] = [];
   // Reuse input slots and compact the short queue in place. Splice would
   // construct a discarded array on every buffered action.
@@ -251,7 +255,10 @@ export class Run {
     return true;
   }
   advance(seconds: number) {
-    while (seconds > 1e-9 && !this.hit) {
+    if (!Number.isFinite(seconds) || seconds <= 0 || !(c.step > 0)) return;
+    // Bounded even for a corrupt clock. Real frames enter with <= 1/30 s.
+    const steps = Math.min(Math.ceil(seconds / c.step), 120 * 120);
+    for (let i = 0; i < steps && seconds > 1e-9 && !this.hit; i++) {
       const dt = Math.min(c.step, seconds);
       this.tick(dt);
       seconds -= dt;
@@ -324,10 +331,12 @@ export class Run {
     for (let i = 0; i < this.rows.length; i++) {
       const row = this.rows[i],
         d = row.z - this.distance;
-      if (d < (row.ramp ? -c.flight - 2 : -10)) {
-        this.farthest += spacing(this.next);
+      if (d < -c.recycleBehind) {
+        // At most one relocation per slot, including a restored distant run.
+        this.farthest =
+          Math.max(this.distance, this.farthest) + spacing(this.next);
         recycle(row, this.next++, this.farthest);
-        this.events.decorate(row);
+        if (!this.trial.reserve(row)) this.events.decorate(row);
         continue;
       }
       const lateral = Math.abs(this.x - (row.trail - 1) * c.lane);
@@ -422,6 +431,7 @@ export class Run {
         }
       }
     }
+    this.trial.tick(this, dt);
     if (double) this.bonus += this.score - startScore;
     if (this.hit) this.events.cancelSurge(this.rows);
   }
