@@ -39,7 +39,7 @@ try {
   await p.waitForSelector("#song-toast:not([hidden])");
   const now = () => p.evaluate(() => channels.find((a) => !a.paused)?.src);
   const heard = [await now()];
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 4; i++) {
     await tap("Next Track");
     await p.waitForFunction(() =>
       channels.every(
@@ -59,7 +59,7 @@ try {
     heard.push(await now());
   }
   console.log(heard);
-  assert.equal(new Set(heard).size, 4);
+  assert.equal(new Set(heard).size, 5);
   await p.locator(".start").tap();
   await tap("Pause");
   await p.waitForFunction(() => channels.every((a) => a.paused));

@@ -6,7 +6,7 @@ Use Node 24. Run `npm ci` and `npm run dev` for development. Press **K** during 
 
 Run `npm run build:portal` to force portal mode, even in a standalone tab. This sets `VITE_PORTAL_MODE=true` and omits the PWA manifest and worker. Zip the **contents** of `dist/` with `index.html` at the root. Serve the folder with a trailing slash or open its `index.html`. For opaque sandbox origins, the host must allow anonymous cross-origin asset requests for modules, fonts, models, textures and audio.
 
-- Both `npm run build` and `npm run build:portal` omit APK downloads and use the compact animated rigs on every device. Install FFmpeg with MP3 encoding support to include the four playlist tracks. These builds encode the first 80 seconds at 96 kbps to cover the 75-second playback window and three-second crossfade. Without FFmpeg the compact export uses the bundled instrumental. Clear distribution rights for the music before publishing.
+- Both `npm run build` and `npm run build:portal` omit APK downloads and use the compact animated rigs on every device. Install FFmpeg with MP3 encoding support to include the five playlist tracks. These builds encode the first 80 seconds at 96 kbps to cover the 75-second playback window and three-second crossfade. Without FFmpeg the compact export uses the bundled instrumental. Clear distribution rights for the music before publishing.
 - Every iframe uses portal mode automatically. Installation, share actions, outbound profile links and service worker registration are suppressed. Storage restrictions make progress temporary for the current page. Blur or hiding the tab pauses an active game. Return and press Resume to continue.
 - Run `node check-portal.mjs` against the built files for the sandbox test. Set `GL=1` to test WebGL or `TOP=1` to check a forced portal build outside an iframe. This local test does not submit the game to either portal.
 - `npm run build:site` keeps the full models, full music and signed APK for Vercel. Use this build for Android packaging too.
@@ -60,7 +60,7 @@ Run `URL=http://localhost:3921 node check-faith.mjs` against a Vite development 
 
 The first tap or keypress starts shuffled playback through two streaming channels. Songs play for 45–75 seconds before a three-second crossfade. The quiz lowers the music to 20%. Pausing, muting or switching tabs freezes playback and fades. The skip icon beside the speaker on the start and pause menus selects the next song. A paused change starts on resume.
 
-Edit `public/audio/playlist/playlist.json` and restart Vite or rebuild. Each entry is a filename relative to the playlist folder or an object with `file` and `title`. Use `./audio/` for files outside the playlist folder. Removing the JSON file enables discovery of all MP3s in that folder. If tracks cannot play, the game tries the original instrumental and then an original procedural groove. All local audio is included in the offline cache. Only distribute recordings you have permission to share.
+Edit `public/audio/playlist/playlist.json` and restart Vite or rebuild. Each entry is a filename relative to the playlist folder or an object with `file` and `title`. Use `./audio/` for files outside the playlist folder. Removing the JSON file enables discovery of all MP3s in that folder. If tracks cannot play, the game tries an original procedural groove. All local audio is included in the offline cache. Only distribute recordings you have permission to share.
 
 The speaker mutes the game. Open Settings from the menu or pause screen to toggle the trip line and hear a preview. The game uses the device's English speech synthesizer when voice files are absent or cannot be decoded. Without a compatible voice, supply recordings.
 
@@ -68,7 +68,6 @@ Place optional MP3s in public/audio and restart Vite or rebuild. The filenames b
 
 | File | Use |
 |---|---|
-| music.mp3 | Supplied background track with gospel.mp3 as fallback |
 | lord-help-me.mp3 | Default trip line |
 | jesus.mp3 | Alternate trip line |
 
@@ -110,7 +109,7 @@ Start `npm run preview -- --port 3000`. Each script uses an isolated Chromium se
 - `CAPTURE=1 node check-poses.mjs` checks portrait and landscape captures. It uses the development server on port 3553.
 - `node check-poses.mjs` checks all twelve pairs with controlled clock steps against a Vite **development** server on port 3553. It intercepts modules only inside the test browser.
 - `node check-pace.mjs` jumps the first barrel, slides under the banner and dodges left through 60 metres.
-- On a production preview at port 3554, `node check-expansion.mjs` checks all purchases, chasers and saved selections. `node check-music.mjs` checks the four-track mix, fades, pause and quiz volume.
+- On a production preview at port 3554, `node check-expansion.mjs` checks all purchases, chasers and saved selections. `node check-music.mjs` checks the five-track mix, fades, pause and quiz volume.
 - `node check-roster.mjs` uses a temporary 3,000-coin test balance to check purchases, selections, audio and reloads.
 - `node check-controls.mjs` checks landscape navigation, insufficient funds, jump, slide and crash audio calls. Voice checks intercept speech requests. Device speech quality and real phone frame rate need a physical browser.
 

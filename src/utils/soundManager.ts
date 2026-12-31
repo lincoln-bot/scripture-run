@@ -1,7 +1,6 @@
 export type Track = { file: string; title: string };
 declare const __PLAYLIST__: Track[];
 const fadeSeconds = 3;
-const backup = { file: "./audio/gospel.mp3", title: "Gospel instrumental" };
 
 // A short original syncopated organ, bass and percussion loop. Generated only
 // if the audio files cannot be played, using the same streaming path as MP3s.
@@ -143,7 +142,6 @@ export class Playlist {
         this.queue.push(this.queue.shift()!);
     }
     if (this.queue.length) return this.queue.shift()!;
-    if (!this.failed.has(backup.file)) return backup;
     return (this.fallback ??= {
       file: groove(),
       title: "Sunrise · Synth groove",

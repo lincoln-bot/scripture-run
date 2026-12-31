@@ -36,8 +36,6 @@ const tracks = entries
     };
   })
   .filter((t) => existsSync("public/" + t.file));
-if (!tracks.length && existsSync("public/audio/music.mp3"))
-  tracks.push({ file: "./audio/music.mp3", title: "Original game mix" });
 export default defineConfig(({ mode, command }) => {
   const portal = loadEnv(mode, process.cwd()).VITE_PORTAL_MODE === "true";
   const compact = command === "build" && (portal || mode !== "site");
@@ -103,7 +101,8 @@ export default defineConfig(({ mode, command }) => {
         writeBundle() {
           if (compact) {
             for (const name of readdirSync("dist"))
-              if (name.endsWith(".apk")) rmSync("dist/" + name);
+              if (name.endsWith(".apk") || name.endsWith(".zip"))
+                rmSync("dist/" + name);
             for (const name of readdirSync("dist/models"))
               if (name.endsWith(".glb")) rmSync("dist/models/" + name);
             for (const { file } of tracks) {

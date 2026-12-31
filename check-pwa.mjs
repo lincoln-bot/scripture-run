@@ -56,11 +56,12 @@ try {
     "index.html",
     "android.html",
     "manifest.webmanifest",
-    "audio/music.mp3",
     "audio/playlist/playlist.json",
-    "audio/playlist/track1.mp3",
-    "audio/playlist/track2.mp3",
-    "audio/playlist/track3.mp3",
+    "audio/playlist/sub_clair-energetic-628156.mp3",
+    "audio/playlist/businessstar-draupadix27s-challenge-377873.mp3",
+    "audio/playlist/ivantraveso-competition-music-challenge-music-129796.mp3",
+    "audio/playlist/alexgrohl-energetic-action-sport-500409.mp3",
+    "audio/playlist/atlasaudio-energetic-593044.mp3",
     "icon-192.png",
     "icon-maskable-512.png",
     ...(process.env.SITE ? ["models/David.glb"] : []),
@@ -103,9 +104,12 @@ try {
       await tab.locator(".board-title button").tap();
     }
     const range = await tab.evaluate(async () => {
-      const res = await fetch("/audio/playlist/track2.mp3", {
-        headers: { Range: "bytes=12-45" },
-      });
+      const res = await fetch(
+        "/audio/playlist/businessstar-draupadix27s-challenge-377873.mp3",
+        {
+          headers: { Range: "bytes=12-45" },
+        },
+      );
       return [res.status, (await res.arrayBuffer()).byteLength];
     });
     assert.deepEqual(range, [206, 34]);

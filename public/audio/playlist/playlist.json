@@ -1,6 +1,22 @@
 [
-  {"file":"track1.mp3","title":"Joy to the World · Annatoria"},
-  {"file":"track2.mp3","title":"Unbreakable · Lecrae & Jamie MacDonald"},
-  {"file":"track3.mp3","title":"Wakakosha · Janet Manyowa"},
-  {"file":"./audio/music.mp3","title":"Original game mix"}
+  {
+    "file": "sub_clair-energetic-628156.mp3",
+    "title": "Energetic · Sub_Clair"
+  },
+  {
+    "file": "businessstar-draupadix27s-challenge-377873.mp3",
+    "title": "Draupadi’s Challenge · BusinessStar"
+  },
+  {
+    "file": "ivantraveso-competition-music-challenge-music-129796.mp3",
+    "title": "Competition Music · IvanTraveso"
+  },
+  {
+    "file": "alexgrohl-energetic-action-sport-500409.mp3",
+    "title": "Energetic Action Sport · AlexGrohl"
+  },
+  {
+    "file": "atlasaudio-energetic-593044.mp3",
+    "title": "Energetic · AtlasAudio"
+  }
 ]

@@ -2,12 +2,47 @@
   "buildCommand": "npm run build:site",
   "headers": [
     {
-      "source": "/Scripture-Run-1.0.2.apk",
+      "source": "/Scripture-Run-1.0.3.apk",
       "headers": [
-        { "key": "Content-Type", "value": "application/vnd.android.package-archive" },
-        { "key": "Content-Disposition", "value": "attachment; filename=\"Scripture-Run-1.0.2.apk\"" }
+        {
+          "key": "Content-Type",
+          "value": "application/vnd.android.package-archive"
+        },
+        {
+          "key": "Content-Disposition",
+          "value": "attachment; filename=\"Scripture-Run-1.0.3.apk\""
+        }
+      ]
+    },
+    {
+      "source": "/Scripture-Run-Portal.zip",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/zip"
+        },
+        {
+          "key": "Content-Disposition",
+          "value": "attachment; filename=\"Scripture-Run-Portal.zip\""
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
       ]
     }
   ],
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/Scripture-Run-1.0.2.apk",
+      "destination": "/Scripture-Run-1.0.3.apk",
+      "permanent": false
+    }
+  ]
 }

@@ -36,7 +36,7 @@ registerRoute(
       return shell(options);
     },
     {
-      denylist: [/\.apk(?:\?|$)/i],
+      denylist: [/\.(?:apk|zip)(?:\?|$)/i],
     },
   ),
 );

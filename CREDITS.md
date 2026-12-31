@@ -10,20 +10,17 @@ The remaining pursuers are original skinned GLBs made for Scripture Run. The geo
 
 ## Sound
 
-The project owner supplied these recordings for the playlist. The MP3s are unchanged apart from filenames. No redistribution license was provided.
+The project owner supplied the following five recordings. The site uses the uploaded MP3s. Portal builds encode up to 80 seconds per track. Keep proof of the applicable redistribution licenses before submitting to game portals.
 
-| Playlist file | Recording |
+| Source file | Display credit |
 |---|---|
-| track1.mp3 | Annatoria — Joy To The World (Official Live Performance) |
-| track2.mp3 | Lecrae and Jamie MacDonald — Unbreakable (House of David) |
-| track3.mp3 | Janet Manyowa — Wakakosha (Live at Worship Moments 2026) |
+| sub_clair-energetic-628156.mp3 | Energetic · Sub_Clair |
+| businessstar-draupadix27s-challenge-377873.mp3 | Draupadi’s Challenge · BusinessStar |
+| ivantraveso-competition-music-challenge-music-129796.mp3 | Competition Music · IvanTraveso |
+| alexgrohl-energetic-action-sport-500409.mp3 | Energetic Action Sport · AlexGrohl |
+| atlasaudio-energetic-593044.mp3 | Energetic · AtlasAudio |
 
-The synthesized fallback in `src/utils/soundManager.ts` is an original procedural loop.
-
-
-The background track in `public/audio/music.mp3` was supplied by the project owner as `music.mp3.mp3` and is used unchanged.
-
-The original fallback instrumental in public/audio/gospel.mp3 was made for Scripture Run with OpenAI Sound. The 32-second loop uses gospel piano, organ, bass, drums and handclaps. It was exported to MP3 using FFmpeg. Coin, jump, slide, impact and quiz effects are synthesized at runtime in src/sound.ts. Trip lines use browser SpeechSynthesis when no MP3 override is provided.
+The backup groove and effects are synthesized in the game. Trip lines use browser speech synthesis when no MP3 override is provided.
 
 ## PBR surfaces
 
