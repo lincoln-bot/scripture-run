@@ -23,4 +23,8 @@ precacheAndRoute(self.__WB_MANIFEST, {
 
 // Mirror the host's SPA fallback offline. Cached pages such as android.html
 // match first, and scripts, models and audio never take this navigation route.
-registerRoute(new NavigationRoute(createHandlerBoundToURL("/index.html")));
+registerRoute(
+  new NavigationRoute(createHandlerBoundToURL("/index.html"), {
+    denylist: [/\.apk(?:\?|$)/i],
+  }),
+);
