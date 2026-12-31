@@ -3,14 +3,18 @@
 import { readFileSync, writeFileSync } from "node:fs";
 const read = (file) => readFileSync("dist/" + file, "utf8");
 const html = read("index.html");
-const script = /<script type="module"[^>]*src="\/([^"]+)"[^>]*><\/script>/;
-const style = /<link rel="stylesheet"[^>]*href="\/([^"]+)"[^>]*>/;
+const script = /<script type="module"[^>]*src="\.\/([^"]+)"[^>]*><\/script>/;
+const style = /<link rel="stylesheet"[^>]*href="\.\/([^"]+)"[^>]*>/;
 // Dynamic imports in the inlined entry resolve relative to /android.html.
 // Keep their original assets directory so the offline SDK chunk still loads.
 const entry = html.match(script)[1];
-const directory = "/" + entry.slice(0, entry.lastIndexOf("/") + 1);
+const directory = "./" + entry.slice(0, entry.lastIndexOf("/") + 1);
 const js = read(entry).replace(/(\bimport\(\s*['"`])\.\//g, "$1" + directory);
-const css = read(html.match(style)[1]);
+// Move URLs from the assets stylesheet to the document's directory.
+const css = read(html.match(style)[1]).replace(
+  /url\((["']?)(\.\.?)\//g,
+  (_, quote, prefix) => "url(" + quote + (prefix === ".." ? "./" : directory),
+);
 const models = Object.fromEntries(
   ["David", "Goliath"].map((name) => [
     name,

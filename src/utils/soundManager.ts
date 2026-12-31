@@ -1,7 +1,7 @@
 export type Track = { file: string; title: string };
 declare const __PLAYLIST__: Track[];
 const fadeSeconds = 3;
-const backup = { file: "/audio/gospel.mp3", title: "Gospel instrumental" };
+const backup = { file: "./audio/gospel.mp3", title: "Gospel instrumental" };
 
 // A short original syncopated organ, bass and percussion loop. Generated only
 // if the audio files cannot be played, using the same streaming path as MP3s.
@@ -77,6 +77,7 @@ function groove() {
 function channel(ctx: AudioContext, bus: GainNode) {
   const audio = new Audio(),
     gain = ctx.createGain();
+  audio.crossOrigin = "anonymous";
   audio.loop = true;
   audio.preload = "none";
   gain.gain.value = 0;
@@ -222,7 +223,7 @@ export class Playlist {
     if (this.waiting) return;
     const duration = this.active.audio.duration;
     const limit =
-      duration >= 45
+      duration >= 45 && import.meta.env.VITE_COMPACT_EXPORT !== "true"
         ? Math.min(this.deadline, Math.max(45, duration / 2))
         : this.deadline;
     if (this.pendingSkip || this.played >= limit || !this.active.track) {

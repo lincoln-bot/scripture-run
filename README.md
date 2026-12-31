@@ -1,6 +1,15 @@
 # Scripture Run
 
-Use Node 24. Run `npm ci` and `npm run dev` for development. Press **K** during a run without protection to force a crash in development only. Run `npm test` and `npm run build` for a production bundle. Serve dist over HTTP from the site root.
+Use Node 24. Run `npm ci` and `npm run dev` for development. Press **K** during a run without protection to force a crash in development only. Run `npm test` and `npm run build` for a production bundle. Serve `dist/` over HTTP or HTTPS from the app directory.
+
+## Portal exports
+
+Run `npm run build:portal` to force portal mode, even in a standalone tab. This sets `VITE_PORTAL_MODE=true` and omits the PWA manifest and worker. Zip the **contents** of `dist/` with `index.html` at the root. Serve the folder with a trailing slash or open its `index.html`. For opaque sandbox origins, the host must allow anonymous cross-origin asset requests for modules, fonts, models, textures and audio.
+
+- Both `npm run build` and `npm run build:portal` omit APK downloads and use the compact animated rigs on every device. Install FFmpeg with MP3 encoding support to include the four playlist tracks. These builds encode the first 80 seconds at 96 kbps to cover the 75-second playback window and three-second crossfade. Without FFmpeg the compact export uses the bundled instrumental. Clear distribution rights for the music before publishing.
+- Every iframe uses portal mode automatically. Installation, share actions, outbound profile links and service worker registration are suppressed. Storage restrictions make progress temporary for the current page. Blur or hiding the tab pauses an active game. Return and press Resume to continue.
+- Run `node check-portal.mjs` against the built files for the sandbox test. Set `GL=1` to test WebGL or `TOP=1` to check a forced portal build outside an iframe. This local test does not submit the game to either portal.
+- `npm run build:site` keeps the full models, full music and signed APK for Vercel. Use this build for Android packaging too.
 
 ## Play
 
@@ -51,7 +60,7 @@ Run `URL=http://localhost:3921 node check-faith.mjs` against a Vite development 
 
 The first tap or keypress starts shuffled playback through two streaming channels. Songs play for 45–75 seconds before a three-second crossfade. The quiz lowers the music to 20%. Pausing, muting or switching tabs freezes playback and fades. The skip icon beside the speaker on the start and pause menus selects the next song. A paused change starts on resume.
 
-Edit `public/audio/playlist/playlist.json` and restart Vite or rebuild. Each entry is a filename relative to the playlist folder or an object with `file` and `title`. A path starting with `/audio/` is relative to the public root. Removing the JSON file enables discovery of all MP3s in that folder. If tracks cannot play, the game tries the original instrumental and then an original procedural groove. All local audio is included in the offline cache. Only distribute recordings you have permission to share.
+Edit `public/audio/playlist/playlist.json` and restart Vite or rebuild. Each entry is a filename relative to the playlist folder or an object with `file` and `title`. Use `./audio/` for files outside the playlist folder. Removing the JSON file enables discovery of all MP3s in that folder. If tracks cannot play, the game tries the original instrumental and then an original procedural groove. All local audio is included in the offline cache. Only distribute recordings you have permission to share.
 
 The speaker mutes the game. Open Settings from the menu or pause screen to toggle the trip line and hear a preview. The game uses the device's English speech synthesizer when voice files are absent or cannot be decoded. Without a compatible voice, supply recordings.
 
@@ -123,11 +132,11 @@ Serve the production build on localhost with `npm run preview -- --port 3554` an
 
 Vercel builds the [GitHub repository](https://github.com/lincoln-bot/scripture-run) when a push or merge updates `main`. A successful production build updates the public address above. Check the [deployment history](https://vercel.com/lincs4/scripture-run/deployments) for the commit and build logs.
 
-Before pushing, run `npm test` and `npm run build`. The Vite project builds from the repository root and outputs `dist`. No environment variables are required.
+Before pushing, run `npm test` and `npm run build:site`. The Vite project builds from the repository root and outputs `dist`. No environment variables are required.
 
 After deployment, start a run, refresh a nested path and test offline after the service worker finishes caching the game.
 
-Assets and the PWA are served at the origin root. Browser saves and installed apps are tied to their original domain. Install again from your final domain to use that address.
+Assets and the PWA resolve relative to the deployment directory. Browser saves and installed apps are tied to their original domain. Install again from your final domain to use that address.
 
 ## Global leaderboard and challenges
 

@@ -1,3 +1,5 @@
+import { portal } from "../portal";
+import { safeStorage } from "../utils/safeStorage";
 import { finishRun } from "../lib/supabase";
 import { ScoreSubmission, ChallengeButton } from "./LeaderboardModal";
 import { useEffect, useRef, useState } from "react";
@@ -38,6 +40,7 @@ export function GameOverModal({ game }: { game: Session }) {
   const [notice, notify] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
+    if (portal) return;
     let gone = false,
       url = "";
     generateShareCard(stats)
@@ -127,73 +130,74 @@ export function GameOverModal({ game }: { game: Session }) {
           ))}
         </div>
         <ScoreSubmission eligible={stats.score > 200 || stats.isNewRecord} />
-        {game.storageFailed && (
+        {(game.storageFailed || safeStorage.temporary) && (
           <p>Browser storage unavailable. Progress is temporary.</p>
         )}
-        {failed ? (
-          <button
-            className="share-action"
-            onClick={() => {
-              setFailed(false);
-              retry((n) => n + 1);
-            }}
-          >
-            Retry creating score card
-          </button>
-        ) : (
-          <>
+        {!portal &&
+          (failed ? (
             <button
               className="share-action"
-              data-record={stats.isNewRecord}
-              disabled={!card || busy}
-              onClick={share}
-            >
-              {stats.isNewRecord && <small>★ New high score ★</small>}
-              <span>📲 Share Score to WhatsApp / Status</span>
-            </button>
-            <div className="share-tools">
-              <button
-                className="preview-card"
-                disabled={!card}
-                onClick={() => dialog.current?.showModal()}
-              >
-                {card && <img src={card.url} alt="" width="22" height="39" />}
-                Preview Card
-              </button>
-              <button className="copy-link" onClick={copyLink}>
-                Copy Play Link
-              </button>
-            </div>
-            <dialog
-              ref={dialog}
-              className="share-dialog"
-              aria-label="Score card preview"
-              onClick={(e) => {
-                if (e.target === dialog.current) dialog.current.close();
+              onClick={() => {
+                setFailed(false);
+                retry((n) => n + 1);
               }}
-              onKeyDown={(e) => e.stopPropagation()}
             >
-              {card && (
-                <div className="card-image">
-                  <img
-                    src={card.url}
-                    alt={`${stats.hero.name}, ${stats.score} points, ${Math.floor(stats.distance)} metres, ${stats.coins} shekels, ${stats.revives} revives`}
-                  />
-                  <a
-                    href={url}
-                    target="_blank"
-                    rel="noopener"
-                    aria-label="Play Scripture Run in a new tab"
-                  />
-                </div>
-              )}
-              <button onClick={() => dialog.current?.close()}>
-                Close Preview
+              Retry creating score card
+            </button>
+          ) : (
+            <>
+              <button
+                className="share-action"
+                data-record={stats.isNewRecord}
+                disabled={!card || busy}
+                onClick={share}
+              >
+                {stats.isNewRecord && <small>★ New high score ★</small>}
+                <span>📲 Share Score to WhatsApp / Status</span>
               </button>
-            </dialog>
-          </>
-        )}
-        <ChallengeButton distance={stats.distance} />
+              <div className="share-tools">
+                <button
+                  className="preview-card"
+                  disabled={!card}
+                  onClick={() => dialog.current?.showModal()}
+                >
+                  {card && <img src={card.url} alt="" width="22" height="39" />}
+                  Preview Card
+                </button>
+                <button className="copy-link" onClick={copyLink}>
+                  Copy Play Link
+                </button>
+              </div>
+              <dialog
+                ref={dialog}
+                className="share-dialog"
+                aria-label="Score card preview"
+                onClick={(e) => {
+                  if (e.target === dialog.current) dialog.current.close();
+                }}
+                onKeyDown={(e) => e.stopPropagation()}
+              >
+                {card && (
+                  <div className="card-image">
+                    <img
+                      src={card.url}
+                      alt={`${stats.hero.name}, ${stats.score} points, ${Math.floor(stats.distance)} metres, ${stats.coins} shekels, ${stats.revives} revives`}
+                    />
+                    <a
+                      href={url}
+                      target="_blank"
+                      rel="noopener"
+                      aria-label="Play Scripture Run in a new tab"
+                    />
+                  </div>
+                )}
+                <button onClick={() => dialog.current?.close()}>
+                  Close Preview
+                </button>
+              </dialog>
+            </>
+          ))}
+        {!portal && <ChallengeButton distance={stats.distance} />}
         {notice && (
           <div role="status" className="share-toast">
             {notice}

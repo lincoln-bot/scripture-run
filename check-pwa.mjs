@@ -63,7 +63,7 @@ try {
     "audio/playlist/track3.mp3",
     "icon-192.png",
     "icon-maskable-512.png",
-    "models/David.glb",
+    ...(process.env.SITE ? ["models/David.glb"] : []),
     "models/compact/David.glb",
     "art/Lions.glb",
   ])

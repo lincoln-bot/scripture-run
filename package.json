@@ -5,6 +5,8 @@
   "scripts": {
     "test": "node --test tests/*.mjs",
     "build": "npm run icons && tsc --noEmit && vite build",
+    "build:site": "npm run build -- --mode site",
+    "build:portal": "VITE_PORTAL_MODE=true npm run build",
     "dev": "vite",
     "preview": "vite preview",
     "icons": "node tools/icons.mjs"

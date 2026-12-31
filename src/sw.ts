@@ -23,8 +23,20 @@ precacheAndRoute(self.__WB_MANIFEST, {
 
 // Mirror the host's SPA fallback offline. Cached pages such as android.html
 // match first, and scripts, models and audio never take this navigation route.
+const scope = self.registration.scope;
+const shell = createHandlerBoundToURL(new URL("index.html", scope).href);
 registerRoute(
-  new NavigationRoute(createHandlerBoundToURL("/index.html"), {
-    denylist: [/\.apk(?:\?|$)/i],
-  }),
+  new NavigationRoute(
+    (options) => {
+      // Resolve relative bundle paths from the app directory on deep links.
+      const url = new URL(options.request.url);
+      if (new URL("./", url).href !== scope) {
+        return Promise.resolve(Response.redirect(scope + url.search));
+      }
+      return shell(options);
+    },
+    {
+      denylist: [/\.apk(?:\?|$)/i],
+    },
+  ),
 );

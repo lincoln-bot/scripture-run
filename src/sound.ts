@@ -1,28 +1,19 @@
+import { safeStorage } from "./utils/safeStorage";
 import { OneShots } from "./utils/oneShots";
 import { Playlist } from "./utils/soundManager";
 import type { Phase } from "./session";
 declare const __OVERRIDES__: string[];
 const lines = ["Lord, help me!", "Jesus!"];
 export function setting(key: string) {
-  try {
-    return localStorage.getItem("covenant." + key) === "1";
-  } catch {
-    return false;
-  }
+  return safeStorage.getItem("covenant." + key) === "1";
 }
 export function remember(key: string, on: boolean) {
-  try {
-    localStorage.setItem("covenant." + key, on ? "1" : "0");
-  } catch {}
+  safeStorage.setItem("covenant." + key, on ? "1" : "0");
 }
-
 function volume(key: string) {
-  try {
-    const raw = localStorage.getItem("scripture." + key);
-    const v = Number(raw);
-    if (raw !== null && Number.isFinite(v) && v >= 0 && v <= 1) return v;
-  } catch {}
-  return 1;
+  const raw = safeStorage.getItem("scripture." + key);
+  const v = Number(raw);
+  return raw !== null && Number.isFinite(v) && v >= 0 && v <= 1 ? v : 1;
 }
 class AudioEngine {
   vibration = !setting("noVibration");
@@ -36,9 +27,7 @@ class AudioEngine {
       this.sfxLevel = amount;
       if (!amount) this.silenceVoice();
     }
-    try {
-      localStorage.setItem("scripture." + channel, String(amount));
-    } catch {}
+    safeStorage.setItem("scripture." + channel, String(amount));
     this.updateLevels();
   }
   private updateLevels() {
@@ -92,7 +81,7 @@ class AudioEngine {
   private async load(file: string) {
     const context = this.ctx!;
     try {
-      const response = await fetch("/audio/" + file);
+      const response = await fetch("./audio/" + file);
       if (!response.ok) return;
       const buffer = await context.decodeAudioData(
         await response.arrayBuffer(),
@@ -104,14 +93,14 @@ class AudioEngine {
   }
   unlock() {
     try {
-      if (!window.AudioContext) return;
+      if (this.away || !window.AudioContext) return;
       // A normal swipe must not revisit both streaming audio channels.
       if (this.ctx?.state === "running" && !this.playlist?.needsGesture) return;
       if (!this.ctx) {
         const ctx = (this.ctx = new AudioContext());
         this.master = ctx.createGain();
         this.master.connect(ctx.destination);
-        this.master.gain.value = this.muted ? 0 : 1;
+        this.master.gain.value = this.muted || this.away ? 0 : 1;
         this.music = ctx.createGain();
         this.music.connect(this.master);
         this.music.gain.value = 0.34 * this.musicLevel * this.duck;
@@ -156,12 +145,18 @@ class AudioEngine {
   }
   private sync() {
     try {
-      this.playlist?.sync(this.playing && !this.muted && !document.hidden);
+      this.playlist?.sync(
+        this.playing && !this.muted && !this.away && !document.hidden,
+      );
     } catch {
       /* Audio is optional on restricted WebViews. */
     }
   }
-  visibilityChanged() {
+  private away = document.hidden;
+  background(away: boolean) {
+    this.away = away;
+    if (away) this.silenceVoice();
+    if (this.master) this.master.gain.value = this.muted || away ? 0 : 1;
     this.sync();
   }
   state(phase: Phase, paused: boolean) {
@@ -177,7 +172,7 @@ class AudioEngine {
     this.muted = !this.muted;
     remember("mute", this.muted);
     try {
-      if (this.master) this.master.gain.value = this.muted ? 0 : 1;
+      if (this.master) this.master.gain.value = this.muted || this.away ? 0 : 1;
     } catch {}
     if (this.muted) this.silenceVoice();
     this.sync();
@@ -196,12 +191,18 @@ class AudioEngine {
     }
   }
   say() {
-    if (this.muted || !this.sfxLevel) return;
+    if (this.away || this.muted || !this.sfxLevel) return;
     this.silenceVoice();
     // Some Android WebViews load their TTS service on first access.
     // Let the stumble render first and cancel stale requests on pause/mute.
     this.voiceTimer = window.setTimeout(() => {
-      if (this.muted || !this.sfxLevel || document.hidden || !this.playing)
+      if (
+        this.away ||
+        this.muted ||
+        !this.sfxLevel ||
+        document.hidden ||
+        !this.playing
+      )
         return;
       try {
         this.playVoice();
@@ -248,7 +249,7 @@ class AudioEngine {
   ) {
     try {
       const ctx = this.ctx;
-      if (this.muted || !this.sfxLevel) return;
+      if (this.away || this.muted || !this.sfxLevel) return;
       if (name === "trip") this.say();
       if (ctx?.state !== "running" || this.shots.count >= this.shots.limit)
         return;

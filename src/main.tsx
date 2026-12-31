@@ -1,3 +1,5 @@
+import { portal } from "./portal";
+import { safeStorage } from "./utils/safeStorage";
 import { trialFx } from "./trialFx";
 import { phone, phoneParticles, maxDelta, motionBudget } from "./performance";
 import { faithFx, syncPowerHUD } from "./faithFx";
@@ -42,6 +44,20 @@ import { Session } from "./session";
 import { atmosphere, orbPool } from "./atmosphere";
 import { shadeStreet } from "./mobile";
 import { softwareRenderer } from "./compat";
+if (
+  !portal &&
+  import.meta.env.PROD &&
+  !("scriptureAndroid" in window) &&
+  "serviceWorker" in navigator
+) {
+  try {
+    navigator.serviceWorker
+      .register("./sw.js", { scope: "./" })
+      .catch(() => {});
+  } catch {
+    // Some privacy modes block access to the worker API itself.
+  }
+}
 const android = /Android/i.test(navigator.userAgent);
 const mobile = android || matchMedia("(pointer: coarse)").matches;
 const maxDpr = Math.min(
@@ -85,10 +101,7 @@ function buzz(duration: number) {
     navigator.vibrate(duration);
 }
 const game = new Session(
-  {
-    getItem: (key) => localStorage.getItem(key),
-    setItem: (key, value) => localStorage.setItem(key, value),
-  },
+  safeStorage,
   (name) => {
     if (name === "trip") buzz(c.tripBuzz);
     sound.effect(name);
@@ -903,12 +916,8 @@ function App() {
     revealGame(loaded);
   }, [loaded]);
   const [low, setLow] = React.useState(() => {
-    try {
-      const preference = localStorage.getItem("covenant.low");
-      return safe || preference === "1" || (phone && preference === null);
-    } catch {
-      return true;
-    }
+    const preference = safeStorage.getItem("covenant.low");
+    return safe || preference === "1" || (phone && preference === null);
   });
 
   useGame();
@@ -961,7 +970,14 @@ function App() {
   }, [playing, preview, loaded]);
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (e.repeat || !loaded || e.target instanceof HTMLInputElement) return;
+      if (e.target instanceof HTMLInputElement) return;
+      const buttonSpace =
+        e.code === "Space" &&
+        e.target instanceof HTMLButtonElement &&
+        e.target.matches(":focus-visible");
+      if (e.code.startsWith("Arrow") || (e.code === "Space" && !buttonSpace))
+        e.preventDefault();
+      if (e.repeat || !loaded) return;
       if (panel) {
         if (e.code === "Escape") close();
         if (preview && e.code === "ArrowLeft") move(-1);
@@ -1009,12 +1025,14 @@ function App() {
       }
     }
     function blur() {
-      pause(true);
+      sound.background(true);
+      if (!game.paused) pause(true);
     }
     function visibility() {
-      if (document.hidden) blur();
-      sound.visibilityChanged();
+      if (document.hidden || !document.hasFocus()) blur();
+      else sound.background(false);
     }
+    window.addEventListener("focus", visibility);
     document.addEventListener("visibilitychange", visibility);
     window.addEventListener("keydown", key);
     window.addEventListener("blur", blur);
@@ -1022,6 +1040,7 @@ function App() {
       document.removeEventListener("visibilitychange", visibility);
       window.removeEventListener("keydown", key);
       window.removeEventListener("blur", blur);
+      window.removeEventListener("focus", visibility);
     };
   }, [panel, loaded]);
 
@@ -1269,7 +1288,7 @@ function App() {
                 >
                   🏆 Leaderboard
                 </button>
-                <InstallButton />
+                {!portal && <InstallButton />}
               </div>
             ) : (
               <div className="sub">
@@ -1315,14 +1334,18 @@ function App() {
             {ready && (
               <div className="signature">
                 Made by Lincoln Runatsa <span aria-hidden="true">✦</span>{" "}
-                <a
-                  href="https://www.instagram.com/lincolnrunatsa/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="Lincoln Runatsa on Instagram"
-                >
-                  @lincolnrunatsa
-                </a>
+                {portal ? (
+                  "@lincolnrunatsa"
+                ) : (
+                  <a
+                    href="https://www.instagram.com/lincolnrunatsa/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Lincoln Runatsa on Instagram"
+                  >
+                    @lincolnrunatsa
+                  </a>
+                )}
               </div>
             )}
           </footer>
@@ -1416,7 +1439,7 @@ class StartupGuard extends React.Component<React.PropsWithChildren> {
     return this.state.error ? (
       <div className="loading">
         Game could not load.{" "}
-        <a href={standalone ? "/android.html?starter=1" : "/android.html"}>
+        <a href={standalone ? "./android.html?starter=1" : "./android.html"}>
           {standalone ? "Restart with David" : "Open Android version"}
         </a>
       </div>

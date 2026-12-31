@@ -29,7 +29,7 @@ export function useArt() {
       ? []
       : [assets.walls, assets.road].flatMap((k) =>
           (compact ? ["diff"] : ["diff", "nor_gl", "rough"]).map(
-            (type) => "/art/" + k + "_" + type + ".webp",
+            (type) => "./art/" + k + "_" + type + ".webp",
           ),
         ),
   );
@@ -66,13 +66,15 @@ export function useArt() {
 
 export function usePair(runner: Runner) {
   const folder =
-    useThree((s) => "software" in s.gl) || phone
-      ? "/models/compact/"
-      : "/models/";
+    useThree((s) => "software" in s.gl) ||
+    phone ||
+    import.meta.env.VITE_COMPACT_EXPORT === "true"
+      ? "./models/compact/"
+      : "./models/";
   const [hero, chaser] = useGLTF([
     window.scriptureModels?.[runner.name] ?? folder + runner.name + ".glb",
     window.scriptureModels?.[runner.asset] ??
-      (runner.asset === "Goliath" ? folder : "/art/") + runner.asset + ".glb",
+      (runner.asset === "Goliath" ? folder : "./art/") + runner.asset + ".glb",
   ]);
   return useMemo(
     () => ({

@@ -131,7 +131,10 @@ test("blessing doubles the wallet, not the streak count; paused timers and quiz 
   assert.equal(g.run.streak, 0);
   assert.equal(g.score, 0);
 });
-test("power rows cycle on walkable lanes, recycle correctly and never duplicate a visible type", () => {
+test("power rows cycle on walkable lanes, recycle correctly and never duplicate a visible type", (t) => {
+  // Random trial reservations can replace every occurrence of one power
+  // in this short sample. Keep trials enabled on a repeatable course.
+  t.mock.method(Math, "random", () => 0.5);
   const r = clean();
   r.shield = 500;
   const seen = new Set();

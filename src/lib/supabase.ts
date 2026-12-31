@@ -1,3 +1,4 @@
+import { safeStorage } from "../utils/safeStorage";
 import { create } from "zustand";
 import { validName } from "./challenge";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -9,24 +10,10 @@ const url = import.meta.env.VITE_SUPABASE_URL,
 const pendingKey = "pending_score_sync",
   bestKey = "scripture.localRecord",
   cacheKey = "scripture.ranks";
-const memory = new Map<string, string | null>();
-function read(key: string) {
-  if (memory.has(key)) return memory.get(key) ?? null;
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return memory.get(key) ?? null;
-  }
-}
+const read = safeStorage.getItem;
 function store(key: string, value: string | null) {
-  try {
-    if (value === null) localStorage.removeItem(key);
-    else localStorage.setItem(key, value);
-    memory.delete(key);
-  } catch {
-    memory.set(key, value);
-    temporary = true;
-  }
+  if (value === null) safeStorage.removeItem(key);
+  else safeStorage.setItem(key, value);
 }
 function load<T>(key: string): T | null {
   try {
@@ -35,7 +22,7 @@ function load<T>(key: string): T | null {
     return null;
   }
 }
-let temporary = false;
+
 function deviceId() {
   const existing = read("player_id");
   if (existing) return existing;
@@ -67,7 +54,7 @@ export const useBoard = create<{
   pending: !!read(pendingKey),
   rows: Array.isArray(cached) ? cached : [],
   status: unavailable() ?? "ready",
-  temporary,
+  temporary: safeStorage.temporary,
 }));
 
 // Import the SDK only when a configured, online device needs it.
@@ -129,12 +116,19 @@ export async function refreshBoard() {
       // A second finish can land while the first request is in flight.
       if (load<Result>(pendingKey)?.score === queued.score)
         store(pendingKey, null);
-      useBoard.setState({ pending: !!read(pendingKey), temporary });
+      useBoard.setState({
+        pending: !!read(pendingKey),
+        temporary: safeStorage.temporary,
+      });
     }
     const rows = await request("global_runners", { p_player_id: id });
     if (!Array.isArray(rows)) throw Error("Invalid leaderboard response");
     store(cacheKey, JSON.stringify(rows));
-    useBoard.setState({ status: "live", rows, temporary });
+    useBoard.setState({
+      status: "live",
+      rows,
+      temporary: safeStorage.temporary,
+    });
   } catch {
     useBoard.setState({ status: unavailable() ?? "failed" });
   } finally {
@@ -150,13 +144,13 @@ function queue(result: Result) {
   const pending = load<Result>(pendingKey);
   if (!pending || result.score > pending.score)
     store(pendingKey, JSON.stringify(result));
-  useBoard.setState({ pending: true, temporary });
+  useBoard.setState({ pending: true, temporary: safeStorage.temporary });
 }
 export function finishRun(result: Result, record: boolean) {
   const { best, nickname } = useBoard.getState();
   if (!best || result.score > best.score) {
     store(bestKey, JSON.stringify(result));
-    useBoard.setState({ best: result, temporary });
+    useBoard.setState({ best: result, temporary: safeStorage.temporary });
   }
   if (record || (!nickname && result.score > 200)) queue(result);
   if (nickname) void refreshBoard();
@@ -165,7 +159,7 @@ export function submitNickname(value: string) {
   const nickname = value.trim();
   if (!validName(nickname)) return false;
   store("player_nickname", nickname);
-  useBoard.setState({ nickname, temporary });
+  useBoard.setState({ nickname, temporary: safeStorage.temporary });
   const best = useBoard.getState().best;
   if (best) queue(best);
   void refreshBoard();

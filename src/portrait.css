@@ -62,7 +62,7 @@ main[data-phase] {
     text-align: center;
     text-transform: uppercase;
     letter-spacing: 0.075em;
-    font-size: clamp(10px, 3vw, 14px);
+    font-size: clamp(12px, 3vw, 14px);
   }
   .ledger #score {
     font-size: clamp(21px, 6.5vw, 30px);
@@ -78,10 +78,10 @@ main[data-phase] {
     container-type: inline-size;
   }
   .ledger.long-run #score {
-    font-size: min(7.1cqw, 23px);
+    font-size: clamp(12px, 7.1cqw, 23px);
   }
   .ledger.long-run .smallStats div {
-    font-size: min(6.6cqw, 20px);
+    font-size: clamp(12px, 6.6cqw, 20px);
   }
   .ledger.long-run .smallStats i {
     display: none;
@@ -712,4 +712,74 @@ main[data-phase="gameOver"] .song-toast {
   color: #361e21;
   text-shadow: none;
   animation: none;
+}
+
+/* Keep the dialog centered when it fits, with a reachable top on short screens. */
+.veil {
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.veil .card {
+  flex: none;
+  margin: auto;
+}
+.board-scroll {
+  min-height: 0;
+}
+main:has(.gallery, .veil) .song-toast {
+  display: none;
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .signed-menu {
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  .veil .settings {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 14px;
+    padding: 14px 18px;
+    align-items: center;
+  }
+  .settings > :is(div, p, .menu) {
+    grid-column: 1/-1;
+    margin: 0;
+  }
+  .settings .volume-control {
+    grid-template-columns: 44px minmax(0, 1fr) 42px;
+    gap: 6px;
+    font-size: 17px;
+  }
+  .settings .option {
+    margin: 0;
+    font-size: 16px;
+    padding: 6px 10px;
+  }
+  .settings .menu {
+    justify-self: center;
+    width: 50%;
+  }
+  .quiz-card .option {
+    vertical-align: middle;
+  }
+}
+@media (max-width: 360px) and (orientation: portrait) {
+  .veil .card {
+    padding: 12px;
+  }
+  .veil .board-title h2 {
+    font-size: 19px;
+  }
+  .veil .quiz-card h2 {
+    font-size: 20px;
+    margin: 10px 0;
+  }
+  .veil .quiz-card .option {
+    min-height: 48px;
+    padding: 6px 8px;
+  }
+  .veil .settings .option {
+    font-size: 16px;
+  }
 }

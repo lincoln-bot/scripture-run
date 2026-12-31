@@ -21,8 +21,9 @@ bundle=next((root/'assets').glob('index-*.js')).read_text()
 assert 'https://qghcvtpfifvgfuwmajrn.supabase.co' in bundle, 'Build with production Supabase settings first'
 for html in root.glob('*.html'):
     code=re.sub(r'<script id="vite-plugin-pwa:inline-sw">.*?</script>', '',html.read_text(),flags=re.S)
-    code=code.replace('<head>', '<head><script src="/share.js"></script>')
-    assert 'serviceWorker.register(' not in code
+    code=code.replace('<head>', '<head><script>window.scriptureAndroid=true</script><script src="./share.js"></script>')
+    # The recovery page inlines the entire bundle, including the guarded registration.
+    assert 'window.scriptureAndroid=true' in code and 'vite-plugin-pwa:inline-sw' not in code
     html.write_text(code)
 PY
 if [[ -n ${ECJ_JAR:-} ]]; then

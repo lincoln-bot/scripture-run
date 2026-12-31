@@ -97,7 +97,7 @@ export function Gallery({
               aria-pressed={runner === r}
               onClick={() => move(i - runners.indexOf(runner))}
             >
-              <img src={"/portraits/" + r.name + ".webp"} alt="" />
+              <img src={"./portraits/" + r.name + ".webp"} alt="" />
               {!game.unlocked.has(r.name) && <Icon name="lock" />}
               <span>{r.name}</span>
             </button>

@@ -1,3 +1,4 @@
+import { portal } from "../portal";
 import { useEffect, useState } from "react";
 import {
   refreshBoard,
@@ -193,8 +194,10 @@ export function LeaderboardModal({ close }: { close: () => void }) {
             {best.score.toLocaleString()} pts
           </div>
         )}
-        <ChallengeButton distance={distance} />
-        {!distance && <small>Finish a run to challenge a friend.</small>}
+        {!portal && <ChallengeButton distance={distance} />}
+        {!portal && !distance && (
+          <small>Finish a run to challenge a friend.</small>
+        )}
       </article>
     </div>
   );
