@@ -4,7 +4,7 @@ import * as T from "three";
 // course meshes, skinning, camera, input and simulation with the GPU renderer.
 export function softwareRenderer(canvas: HTMLCanvasElement) {
   const ctx = canvas.getContext("2d")!;
-  let longestSide = 450,
+  let longestSide = 360,
     fastSamples = 0;
   let w = 0,
     h = 0,
@@ -66,6 +66,7 @@ export function softwareRenderer(canvas: HTMLCanvasElement) {
     }
   }
   let vertices = new Float32Array(4096);
+  let outside = new Uint8Array(4096);
   function triangle(a: number, b: number, c: number, rgb: number) {
     const ax = vertices[a],
       ay = vertices[a + 1],
@@ -143,6 +144,7 @@ export function softwareRenderer(canvas: HTMLCanvasElement) {
     if (!prepareOnly && mat.opacity < 0.5) return;
     if (vertices.length < pos.count * 3)
       vertices = new Float32Array(pos.count * 3);
+    if (outside.length < pos.count) outside = new Uint8Array(pos.count);
     const e = matrix.elements;
     doubleSided = mat.side === T.DoubleSide;
     const packed =
@@ -220,6 +222,11 @@ export function softwareRenderer(canvas: HTMLCanvasElement) {
       vertices[k + 1] =
         (1 - (e[1] * x + e[5] * y + e[9] * z + e[13]) * inv) * h * 0.5;
       vertices[k + 2] = den <= 0 ? 0 : inv;
+      // Skip entire triangles outside a shared screen edge before rasterization.
+      outside[i] =
+        (vertices[k] < 0 ? 1 : vertices[k] >= w ? 2 : 0) |
+        (vertices[k + 1] < 0 ? 4 : vertices[k + 1] >= h ? 8 : 0) |
+        (den <= 0 ? 16 : 0);
       if (den > 0 && den < 54) visible = true;
     }
     if (!visible) return;
@@ -227,7 +234,7 @@ export function softwareRenderer(canvas: HTMLCanvasElement) {
       const a = idx ? idx[i] * 3 : i * 3,
         b = idx ? idx[i + 1] * 3 : a + 3,
         c = idx ? idx[i + 2] * 3 : a + 6;
-      if (!vertices[a + 2] && !vertices[b + 2] && !vertices[c + 2]) continue;
+      if (outside[a / 3] & outside[b / 3] & outside[c / 3]) continue;
       triangle(a, b, c, rgb[i / 3]);
     }
   }
@@ -257,7 +264,15 @@ export function softwareRenderer(canvas: HTMLCanvasElement) {
     // Use separate thresholds to avoid cycling between sizes on borderline devices.
     adaptFrameTime(seconds: number, width: number, height: number) {
       fastSamples = seconds < 0.0175 ? fastSamples + 1 : 0;
-      const next = seconds > 0.021 ? 340 : fastSamples >= 8 ? 450 : longestSide;
+      const next =
+        seconds > 0.035
+          ? 270
+          : seconds > 0.021
+            ? Math.min(340, longestSide)
+            : fastSamples >= 8
+              ? Math.min(450, longestSide + 60)
+              : longestSide;
+      if (next !== longestSide) fastSamples = 0;
       if (next === longestSide) return;
       longestSide = next;
       this.setSize(width, height);

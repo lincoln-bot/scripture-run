@@ -77,7 +77,7 @@ export default defineConfig(({ mode, command }) => {
   return {
     base: "./",
     // The Android recovery page embeds the complete single-entry bundle.
-    build: { target: "es2020", chunkSizeWarningLimit: 1400 },
+    build: { target: "chrome74", chunkSizeWarningLimit: 1400 },
     plugins: [
       react(),
       tailwind(),

@@ -346,23 +346,29 @@ export function Renderer({
       gl.render(scene, camera);
       return;
     }
-    if (!low) {
-      target.setSize(size.x, size.y);
-      gl.setRenderTarget(target);
-    }
-    if (warm.current.hero !== hero || warm.current.low !== low) {
-      if (phone) warmScene(gl, scene, camera);
-      else gl.compile(scene, camera);
-      warm.current.hero = hero;
-      warm.current.low = low;
-    }
-    if (low) {
+    try {
+      if (!low) {
+        target.setSize(size.x, size.y);
+        gl.setRenderTarget(target);
+      }
+      if (warm.current.hero !== hero || warm.current.low !== low) {
+        if (phone) warmScene(gl, scene, camera);
+        else gl.compile(scene, camera);
+        warm.current.hero = hero;
+        warm.current.low = low;
+      }
+      if (low) {
+        gl.render(scene, camera);
+        return;
+      }
       gl.render(scene, camera);
-      return;
+      gl.setRenderTarget(null);
+      quad.render(gl);
+    } catch (error) {
+      if (!/Android/i.test(navigator.userAgent)) throw error;
+      // A thrown driver error otherwise stops Fiber's entire animation loop.
+      gl.domElement.dispatchEvent(new Event("renderfailed"));
     }
-    gl.render(scene, camera);
-    gl.setRenderTarget(null);
-    quad.render(gl);
   }, 1);
   return null;
 }

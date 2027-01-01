@@ -15,10 +15,27 @@ public final class RunnerActivity extends Activity {
     // public game, while all web content comes from this signed package.
     static final String HOME = "https://scripture-run.vercel.app/";
     private WebView view;
+    private boolean recovered;
+
+    private void unavailable() {
+        android.widget.TextView note = new android.widget.TextView(this);
+        note.setGravity(Gravity.CENTER);
+        note.setPadding(48,48,48,48);
+        note.setTextSize(18);
+        note.setTextColor(0xffffe0a0);
+        note.setBackgroundColor(0xff281729);
+        note.setText("Scripture Run could not start. Update Android System WebView and Chrome, then tap here to retry.");
+        note.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){ recreate(); } });
+        setContentView(note);
+    }
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        view = new WebView(this);
+        openGame(false);
+    }
+    private void openGame(boolean safe) {
+        try { view = new WebView(this); }
+        catch (RuntimeException failure) { unavailable(); return; }
         view.setBackgroundColor(0xff1c1917);
         WebSettings settings = view.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -35,7 +52,7 @@ public final class RunnerActivity extends Activity {
         view.addJavascriptInterface(new Share(), "ScriptureShare");
         setContentView(view);
         fullscreen();
-        view.loadUrl(HOME);
+        view.loadUrl(safe ? HOME + "android.html?starter=1" : HOME);
     }
 
     @SuppressWarnings("deprecation")
@@ -58,20 +75,30 @@ public final class RunnerActivity extends Activity {
         if (focus) fullscreen();
     }
     @Override protected void onPause() {
-        view.evaluateJavascript("window.dispatchEvent(new Event('blur'))", null);
-        view.onPause();
+        if(view != null) {
+            view.evaluateJavascript("window.dispatchEvent(new Event('blur'))", null);
+            view.onPause();
+        }
         super.onPause();
     }
     @Override protected void onResume() {
         super.onResume();
-        view.onResume();
+        if(view != null) view.onResume();
         fullscreen();
     }
     @Override protected void onDestroy() {
-        view.removeJavascriptInterface("ScriptureShare");
-        ((ViewGroup)view.getParent()).removeView(view);
-        view.destroy();
+        if (view != null) {
+            view.removeJavascriptInterface("ScriptureShare");
+            dispose(view);
+        }
         super.onDestroy();
+    }
+
+    private void dispose(WebView browser) {
+        if(browser.getParent() instanceof ViewGroup)
+            ((ViewGroup)browser.getParent()).removeView(browser);
+        browser.destroy();
+        if (browser == view) view = null;
     }
 
     private static String type(String p) {
@@ -95,6 +122,18 @@ public final class RunnerActivity extends Activity {
             Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));
     }
     private final class LocalGame extends WebViewClient {
+        @Override public boolean onRenderProcessGone(WebView browser, RenderProcessGoneDetail detail) {
+            if(browser != view) return true;
+            dispose(browser);
+            if (!isFinishing() && !isDestroyed()) {
+                if(recovered) unavailable();
+                else {
+                    recovered = true;
+                    openGame(true);
+                }
+            }
+            return true;
+        }
         @Override public boolean shouldOverrideUrlLoading(WebView browser, WebResourceRequest req) {
             Uri u = req.getUrl();
             if (!req.isForMainFrame()) return true;

@@ -16,7 +16,15 @@
     />
     <meta name="author" content="Lincoln Runatsa" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-    <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+    <link
+      rel="apple-touch-icon"
+      sizes="180x180"
+      href="./apple-touch-icon.png"
+    />
+    <script>
+      if (!window.CSSLayerBlockRule)
+        document.documentElement.className = "legacy";
+    </script>
     <title>Scripture Run</title>
     <style>
       /* Critical launch artwork stays independent of React, fonts and WebGL. */
@@ -161,18 +169,46 @@
     </div>
     <div id="root" inert></div>
     <script>
-      // Recover even when the module itself never loads. Never redirect a
-      // running game, or bounce between the normal and bundled pages.
-      if (
-        /Android/i.test(navigator.userAgent) &&
-        !document.documentElement.hasAttribute("data-bundled") &&
-        "%MODE%" !== "development"
-      ) {
-        setTimeout(function () {
-          if (document.documentElement.dataset.ready !== "true")
-            location.replace("./android.html?starter=1");
-        }, 14000);
-      }
+      // This must run even when the module, driver or a launch asset fails.
+      (function () {
+        if (!/Android/i.test(navigator.userAgent) || "%MODE%" === "development")
+          return;
+        var html = document.documentElement;
+        var bundled = html.hasAttribute("data-bundled");
+        var retry = document.querySelector("#launch a");
+        var recovering = false;
+        function recover() {
+          if (recovering || html.dataset.ready === "true") return;
+          recovering = true;
+          if (!bundled) {
+            location.replace(
+              "./android.html?starter=1" + location.search.replace(/^\?/, "&"),
+            );
+          } else {
+            retry.textContent =
+              "Update Chrome or Android System WebView, then tap to retry";
+            retry.style.animation = "none";
+            retry.style.visibility = "visible";
+            retry.href = "./?safe=1";
+          }
+        }
+        window.addEventListener(
+          "error",
+          function (e) {
+            if (e.target === window || e.target.tagName === "SCRIPT") recover();
+          },
+          true,
+        );
+        window.addEventListener("unhandledrejection", function (e) {
+          if (
+            /WebGL|shader|Failed to fetch|Could not load|context lost/i.test(
+              String(e.reason),
+            )
+          )
+            recover();
+        });
+        setTimeout(recover, 9000);
+      })();
     </script>
     <script type="module" src="./src/main.tsx"></script>
   </body>

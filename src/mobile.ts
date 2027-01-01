@@ -53,7 +53,7 @@ export function warmScene(
   scene: T.Scene,
   camera: T.Camera,
 ) {
-  gl.compile(scene, camera);
+  // The scissored render compiles and uploads every material in one pass.
   const hidden: T.Object3D[] = [],
     culled: T.Object3D[] = [];
   const rect = gl.getScissor(new T.Vector4());

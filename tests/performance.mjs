@@ -76,3 +76,20 @@ test("Pooled controls preserve a buffered jump after clearing an interrupted mov
   }
   assert.equal(r.jumps, 60);
 });
+
+test("15, 20 and 24 Hz retain real time, including jumps and lane changes", () => {
+  for (const fps of [15, 20, 24, 30, 60]) {
+    const r = new Run();
+    r.rows = [];
+    for (let i = 0; i < fps * 4; i++) {
+      if (i === fps) r.input("jump");
+      if (i === 2 * fps) r.input("left");
+      r.advance(motionBudget(1 / fps));
+    }
+    assert.ok(
+      Math.abs(r.distance - (4 * c.startSpeed + 8 * c.acceleration)) < 0.01,
+    );
+    assert.equal(r.landings, 1);
+    assert.equal(r.x, -c.lane);
+  }
+});

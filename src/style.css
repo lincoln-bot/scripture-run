@@ -1050,3 +1050,82 @@ main[data-phase] button {
     min-height: 32px;
   }
 }
+
+/* WebViews before Chrome 99 ignore Tailwind's entire @layer block. */
+.legacy *,
+.legacy *::before,
+.legacy *::after {
+  box-sizing: border-box;
+}
+.legacy body,
+.legacy h1,
+.legacy h2,
+.legacy p {
+  margin: 0;
+}
+.legacy button {
+  font: inherit;
+  color: inherit;
+  background-color: transparent;
+  border: 0;
+}
+.legacy .fixed {
+  position: fixed;
+}
+.legacy .absolute {
+  position: absolute;
+}
+.legacy .inset-0 {
+  top: 0;
+  left: 0;
+  bottom: 0;
+  right: 0;
+}
+.legacy .overflow-hidden {
+  overflow: hidden;
+}
+.legacy .pointer-events-none {
+  pointer-events: none;
+}
+.legacy .pointer-events-auto {
+  pointer-events: auto;
+}
+.legacy .flex {
+  display: flex;
+}
+.legacy .items-center {
+  align-items: center;
+}
+.legacy .justify-center {
+  justify-content: center;
+}
+.legacy .justify-between {
+  justify-content: space-between;
+}
+.legacy .w-full {
+  width: 100%;
+}
+.legacy .text-center {
+  text-align: center;
+}
+.legacy .ml-auto {
+  margin-left: auto;
+}
+.legacy .mx-auto {
+  margin-left: auto;
+  margin-right: auto;
+}
+.legacy .gap-2 {
+  gap: 8px;
+}
+.legacy .gap-6 {
+  gap: 24px;
+}
+@supports not (height: 100dvh) {
+  main[data-phase] {
+    height: 100vh;
+  }
+  .board-veil .board {
+    max-height: 94vh;
+  }
+}

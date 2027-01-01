@@ -2,7 +2,7 @@
   "buildCommand": "npm run build:site",
   "headers": [
     {
-      "source": "/Scripture-Run-1.0.3.apk",
+      "source": "/Scripture-Run-1.0.4.apk",
       "headers": [
         {
           "key": "Content-Type",
@@ -10,7 +10,7 @@
         },
         {
           "key": "Content-Disposition",
-          "value": "attachment; filename=\"Scripture-Run-1.0.3.apk\""
+          "value": "attachment; filename=\"Scripture-Run-1.0.4.apk\""
         }
       ]
     },
@@ -40,8 +40,13 @@
   ],
   "redirects": [
     {
+      "source": "/Scripture-Run-1.0.3.apk",
+      "destination": "/Scripture-Run-1.0.4.apk",
+      "permanent": false
+    },
+    {
       "source": "/Scripture-Run-1.0.2.apk",
-      "destination": "/Scripture-Run-1.0.3.apk",
+      "destination": "/Scripture-Run-1.0.4.apk",
       "permanent": false
     }
   ]

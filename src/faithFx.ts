@@ -75,7 +75,7 @@ export function syncPowerHUD(
   if (toast) {
     toast.textContent = note;
     toast.getAnimations?.().forEach((a) => a.cancel());
-    toast.animate(
+    toast.animate?.(
       [
         { opacity: 0 },
         { opacity: 1, offset: 0.08 },

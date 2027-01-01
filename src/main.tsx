@@ -1,7 +1,7 @@
 import { portal } from "./portal";
 import { safeStorage } from "./utils/safeStorage";
 import { trialFx } from "./trialFx";
-import { phone, phoneParticles, maxDelta, motionBudget } from "./performance";
+import { phone, phoneParticles, motionBudget } from "./performance";
 import { faithFx, syncPowerHUD } from "./faithFx";
 import { signatures } from "./data/characters";
 import "./faith.css";
@@ -44,18 +44,21 @@ import { Session } from "./session";
 import { atmosphere, orbPool } from "./atmosphere";
 import { shadeStreet } from "./mobile";
 import { softwareRenderer } from "./compat";
-if (
-  !portal &&
-  import.meta.env.PROD &&
-  !("scriptureAndroid" in window) &&
-  "serviceWorker" in navigator
-) {
-  try {
-    navigator.serviceWorker
-      .register("./sw.js", { scope: "./" })
-      .catch(() => {});
-  } catch {
-    // Some privacy modes block access to the worker API itself.
+// Let the playable scene finish before Workbox starts fetching the offline library.
+function enableOffline() {
+  if (
+    !portal &&
+    import.meta.env.PROD &&
+    !("scriptureAndroid" in window) &&
+    "serviceWorker" in navigator
+  ) {
+    try {
+      navigator.serviceWorker
+        .register("./sw.js", { scope: "./" })
+        .catch(() => {});
+    } catch {
+      // Some privacy modes block access to the worker API itself.
+    }
   }
 }
 const android = /Android/i.test(navigator.userAgent);
@@ -306,7 +309,7 @@ function Course({
     const elapsed = Math.max(0, (now - previous) / 1000);
     previous = now;
     if (document.hidden || game.paused) return;
-    const dt = Math.min(maxDelta, elapsed);
+    const dt = motionBudget(elapsed);
     const before = game.run;
     const { scrolls, torches, survivors, smashed } = before.events;
     const cleared = before.trial.cleared;
@@ -320,8 +323,8 @@ function Course({
       coins = before.coins,
       jumps = before.jumps,
       slide = before.slide;
-    if (game.active) {
-      if (diagnostics) {
+    if (game.active || (phone && game.phase === "menu")) {
+      if (diagnostics && game.active) {
         const sample = meter.current;
         sample.total += elapsed;
         sample.frames++;
@@ -347,17 +350,20 @@ function Course({
       ) {
         gl.adaptFrameTime(stats.total / stats.frames, size.width, size.height);
         stats.total = stats.frames = 0;
-      } else if (!art.software && stats.frames >= (mobile ? 24 : 90)) {
+      } else if (
+        !art.software &&
+        stats.frames >= (phone ? 12 : mobile ? 24 : 90)
+      ) {
         const average = stats.total / stats.frames;
-        const max = low ? Math.min(1, maxDpr) : maxDpr,
+        const max = phone && low ? 0.82 : low ? Math.min(1, maxDpr) : maxDpr,
           min = Math.min(max, low ? (mobile ? 0.5 : 0.72) : 0.85);
         // Respond to missed frames quickly. Require sustained headroom to
         // grow the buffer, since each resize costs a GPU allocation.
-        if (average >= 0.017 || stats.frames >= 90 || viewport.dpr >= max) {
+        if (average >= 0.02 || stats.frames >= 120 || viewport.dpr >= max) {
           const change =
             average > 0.04
               ? -0.23
-              : average > 0.0195
+              : average > 0.02
                 ? -0.12
                 : average < 0.017
                   ? 0.04
@@ -371,7 +377,8 @@ function Course({
     }
     if (!game.active) {
       meter.current.frames = meter.current.total = 0;
-      quality.current.frames = quality.current.total = 0;
+      if (!phone || game.phase !== "menu")
+        quality.current.frames = quality.current.total = 0;
     }
 
     game.advance(game.active ? motionBudget(elapsed) : elapsed);
@@ -382,8 +389,8 @@ function Course({
     if (before.closeCalls > closeCalls) {
       const el = document.getElementById("close-call");
       if (el) {
-        el.getAnimations().forEach((anim) => anim.cancel());
-        el.animate(
+        el.getAnimations?.().forEach((anim) => anim.cancel());
+        el.animate?.(
           reduceMotion.matches
             ? [{ opacity: 1 }, { opacity: 1 }, { opacity: 0 }]
             : [
@@ -508,7 +515,7 @@ function Course({
       sound.effect("correct");
       const toast = document.getElementById("rival-win");
       if (toast)
-        toast.animate(
+        toast.animate?.(
           [{ opacity: 1 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }],
           { duration: 2400 },
         );
@@ -912,8 +919,19 @@ function revealGame(ready: boolean) {
 function App() {
   const [loaded, setLoaded] = React.useState(false);
   const [recover, setRecover] = React.useState(false);
+  function recoverGraphics() {
+    if (recover) return;
+    if (!game.paused) pause(true);
+    setLoaded(false);
+    setLow(true);
+    setRecover(true);
+  }
   React.useLayoutEffect(() => {
     revealGame(loaded);
+    if (loaded) {
+      const id = window.setTimeout(enableOffline, 1200);
+      return () => window.clearTimeout(id);
+    }
   }, [loaded]);
   const [low, setLow] = React.useState(() => {
     const preference = safeStorage.getItem("covenant.low");
@@ -1062,7 +1080,15 @@ function App() {
       <Canvas
         shadows={mobile || low ? false : "percentage"}
         className="game-canvas"
-        dpr={phone ? 1 : low ? Math.min(maxDpr, mobile ? 0.72 : 1) : maxDpr}
+        dpr={
+          phone
+            ? low
+              ? 0.82
+              : 1
+            : low
+              ? Math.min(maxDpr, mobile ? 0.72 : 1)
+              : maxDpr
+        }
         key={recover ? "recovery" : "initial"}
         gl={
           recover
@@ -1071,16 +1097,18 @@ function App() {
         }
         onCreated={({ gl }) => {
           if (phone && !("software" in gl)) {
-            gl.setPixelRatio(1);
             gl.shadowMap.enabled = false;
           }
           gl.domElement.addEventListener("webglcontextlost", (e) => {
             e.preventDefault();
-            pause(true);
-            setLoaded(false);
-            setLow(true);
-            setRecover(true);
+            recoverGraphics();
           });
+          if (android && !("software" in gl)) {
+            gl.debug.onShaderError = recoverGraphics;
+            gl.domElement.addEventListener("renderfailed", recoverGraphics, {
+              once: true,
+            });
+          }
           if (!gl.extensions.has("EXT_color_buffer_float")) {
             capability(false);
             setLow(true);
@@ -1430,6 +1458,10 @@ function App() {
 class StartupGuard extends React.Component<React.PropsWithChildren> {
   state = { error: false };
   componentDidCatch() {
+    if (android && !standalone) {
+      location.replace("./android.html?starter=1");
+      return;
+    }
     revealGame(true);
   }
   static getDerivedStateFromError() {

@@ -85,7 +85,7 @@ try {
     console.log(device, start);
     assert.equal(start.low, device === "phone");
     if (device === "phone") {
-      assert.equal(start.dpr, 1);
+      assert.ok(start.dpr <= 0.82 && start.dpr >= 0.5);
       assert.equal(start.shadows, false);
       assert.equal(start.aa, false);
       assert.equal(start.pbr, 0);

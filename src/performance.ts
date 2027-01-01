@@ -4,12 +4,11 @@ export function isAndroidPhone(ua: string) {
   return /Android/i.test(ua) && /Mobile/i.test(ua);
 }
 export const phone = isAndroidPhone(globalThis.navigator?.userAgent ?? "");
-export const maxDelta = 0.033;
-
-// A real 30 Hz frame is 33.333 ms. Keep the fractional millisecond and
-// small scheduling jitter while dropping long stalls. Run.advance subdivides
-// this budget into steps of at most 1/120 s before moving anything.
+// Simulate sustained slow frames in 1/120 s collision steps. Discard
+// background gaps instead of teleporting the player through hazards.
+export const maxDelta = 1 / 12;
 export function motionBudget(elapsed: number) {
-  return Math.min(1 / 30, Math.max(0, elapsed));
+  if (!Number.isFinite(elapsed) || elapsed <= 0) return 0;
+  return elapsed > 0.15 ? 1 / 30 : Math.min(maxDelta, elapsed);
 }
 export const phoneParticles = { dust: 6, sparks: 11, embers: 8 } as const;
