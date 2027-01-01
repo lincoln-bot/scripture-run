@@ -4,11 +4,7 @@ import { finishRun } from "../lib/supabase";
 import { ScoreSubmission, ChallengeButton } from "./LeaderboardModal";
 import { useEffect, useRef, useState } from "react";
 import type { Session } from "../session";
-import {
-  challenge,
-  generateShareCard,
-  type CardStats,
-} from "../utils/shareCardGenerator";
+import type { CardStats } from "../utils/shareCardGenerator";
 
 export function GameOverModal({ game }: { game: Session }) {
   const { run } = game;
@@ -33,7 +29,7 @@ export function GameOverModal({ game }: { game: Session }) {
       ),
     [stats],
   );
-  const [card, setCard] = useState<{ file: File; url: string }>();
+  const [card, setCard] = useState<{ file: File; url: string; text: string }>();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [attempt, retry] = useState(0);
@@ -43,11 +39,13 @@ export function GameOverModal({ game }: { game: Session }) {
     if (portal) return;
     let gone = false,
       url = "";
-    generateShareCard(stats)
-      .then((file) => {
+    import("../utils/shareCardGenerator")
+      .then(async ({ generateShareCard, challenge }) => {
+        if (gone) return;
+        const file = await generateShareCard(stats);
         if (gone) return;
         url = URL.createObjectURL(file);
-        setCard({ file, url });
+        setCard({ file, url, text: challenge(stats) });
       })
       .catch(() => {
         if (!gone) setFailed(true);
@@ -76,7 +74,7 @@ export function GameOverModal({ game }: { game: Session }) {
     setBusy(true);
     notify("");
     const files = [card.file],
-      text = challenge(stats);
+      text = card.text;
     try {
       try {
         if (navigator.share && navigator.canShare?.({ files })) {

@@ -1,5 +1,5 @@
 import { phone } from "./performance";
-import { questFor, signatures } from "./data/characters";
+import { prestige, questFor, signatures } from "./data/characters";
 import { useRef, useEffect } from "react";
 import { remember, sound } from "./sound";
 import { runners, type Runner } from "./roster";
@@ -61,6 +61,13 @@ export function Gallery({
     });
   }, [runner]);
   const quest = questFor(runner.name);
+  const perk =
+    runner.name in prestige
+      ? prestige[runner.name as keyof typeof prestige]
+      : null;
+  const p = game.progress;
+  const goal = quest ? quest[1] : runner.cost;
+  const earned = Math.min(goal, quest ? Math.floor(p[quest[0]]) : game.bank);
   const owned = game.unlocked.has(runner.name),
     short = runner.cost - game.bank;
   return (
@@ -73,6 +80,17 @@ export function Gallery({
           {runners.indexOf(runner) + 1} / {runners.length} ·{" "}
           {signatures[runner.name][0]}
         </div>
+        {perk && (
+          <div className="prestige-info">
+            <b>Prestige Tier</b> · {perk}
+          </div>
+        )}
+        {runner.name === "Ruth" && (
+          <div className="prestige-info">
+            Today · {p.dailyMetres}/750 m · {p.dailyCoins}/75 coins ·{" "}
+            {p.dailyQuiz}/1 revive
+          </div>
+        )}
       </div>
       <button
         aria-label="Previous runner"
@@ -92,6 +110,7 @@ export function Gallery({
         <div className="runner-cards" ref={strip}>
           {runners.map((r, i) => (
             <button
+              className={r.name in prestige ? "elite" : ""}
               key={r.name}
               aria-label={"Preview " + r.name}
               aria-pressed={runner === r}
@@ -108,6 +127,14 @@ export function Gallery({
             <span key={r.name} className={runner === r ? "lit" : ""} />
           ))}
         </div>
+        {!owned && (
+          <progress
+            className="unlock-meter"
+            aria-label="Unlock progress"
+            max={goal}
+            value={earned}
+          />
+        )}
         <button
           className="start selectRunner"
           disabled={!owned && (!!quest || short > 0)}
@@ -124,14 +151,13 @@ export function Gallery({
               )
             ) : quest ? (
               <>
-                <Icon name="lock" /> Quest ·{" "}
-                {Math.floor(game.progress[quest[0]])}/{quest[1]}
+                <Icon name="lock" /> Quest · {earned} / {goal}
               </>
             ) : (
               <>
                 <Icon name="lock" />
                 Unlock <i />
-                {runner.cost}
+                {goal.toLocaleString("en-US")}
               </>
             )}
           </span>
@@ -142,7 +168,10 @@ export function Gallery({
             : quest
               ? quest[2]
               : short > 0
-                ? short + " more coins needed"
+                ? earned.toLocaleString("en-US") +
+                  " / " +
+                  goal.toLocaleString("en-US") +
+                  " coins"
                 : "Unlock and select this runner"}
         </div>
       </footer>

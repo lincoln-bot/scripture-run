@@ -8,6 +8,8 @@ export type Kind = (typeof kinds)[number];
 export const powers = ["magnet", "faith", "blessing"] as const;
 export type Power = (typeof powers)[number];
 export type Row = {
+  gold: number;
+  harvest: boolean;
   bypassed: number;
   warning: number;
   relic: "torch" | "scroll" | null;
@@ -33,11 +35,13 @@ const intro: (Kind | null)[][] = [
   ["arch", "pillar", null],
 ];
 // The opening stays repeatable. Each later group has a clear stretch,
-// then alternates light and dense rows. Even dense rows have a walkable lane.
+// then alternates light and dense rows. Full rows have a shared jump or slide solution.
 export function generate(n: number, z = c.firstRow + n * c.rowSpacing): Row {
   return recycle(
     {
       z,
+      gold: 0,
+      harvest: false,
       bypassed: 0,
       warning: -1,
       relic: null,
@@ -60,6 +64,8 @@ function isLow(k: Kind | null) {
   return k === "cart" || k === "barrel";
 }
 function recycle(row: Row, n: number, z: number) {
+  row.gold = 0;
+  row.harvest = false;
   row.z = z;
   row.warning = -1;
   row.bypassed = 0;
@@ -79,7 +85,7 @@ function recycle(row: Row, n: number, z: number) {
   blocks.fill(null);
   const beat = (n - intro.length) % (c.busyRows + c.restRows);
 
-  // Alternate gifts on the open recovery rows. Each has a clear approach.
+  // Shields require jumping for the pickup. Other gifts stay on open rows.
   if (beat === 0)
     row.power =
       powers[
@@ -96,7 +102,7 @@ function recycle(row: Row, n: number, z: number) {
     const jump = blocks.findIndex(isLow);
     if (jump >= 0 && Math.random() < 0.7) trail = jump;
   }
-  // Reserve a single moving barrel or a launch lane. Both leave an open route.
+  // The harder barrel variant closes the other lanes below.
   if (n % 12 === 6 || n % 12 === 2) {
     blocks.fill(null);
     row.rolling = (open + 1) % 3;
@@ -106,6 +112,17 @@ function recycle(row: Row, n: number, z: number) {
     blocks.fill(null);
     row.ramp = true;
     trail = open;
+  }
+  if (row.power === "faith") {
+    blocks[trail] = "cart";
+  } else if (n >= 15 && n % 12 === 3) {
+    blocks.fill("cart");
+  } else if (n >= 16 && n % 12 === 4) {
+    blocks.fill("arch");
+  } else if (n >= 18 && n % 12 === 6) {
+    blocks.fill("pillar");
+    trail = row.rolling;
+    blocks[trail] = "barrel";
   }
   row.trail = trail;
   row.arc = blocks[trail] === "cart" || blocks[trail] === "barrel";
@@ -143,14 +160,12 @@ export function coinLift(row: Row, lead: number) {
 }
 export function spacing(n: number) {
   if (rampRow(n - 1)) return c.rowSpacing + c.flight;
+  if (n >= 16 && n % 12 === 4) return 20;
   if (n <= intro.length) return c.rowSpacing;
   // Allow two full lateral moves plus a buffer even at the speed cap.
   const minimum =
     c.speedLimit * (2 * c.laneSeconds + c.buffer) + 2 * c.hitDepth;
-  return Math.max(
-    minimum,
-    c.rowSpacing + (Math.random() * 2 - 1) * c.spacingVariation,
-  );
+  return Math.max(minimum, 16 + (Math.random() * 2 - 1) * c.spacingVariation);
 }
 export class Run {
   readonly trial = new IncomingTrial();
@@ -172,6 +187,32 @@ export class Run {
   bonus = 0;
   magnet = 0;
   faith = 0;
+  shields = 1;
+  pickups = 0;
+  private treasury = 0;
+  get magnetRange() {
+    return this.events.hero === "Ruth" ? c.magnetRange * 1.4 : c.magnetRange;
+  }
+  smash() {
+    this.shatters++;
+    this.bonus += 100;
+  }
+  private collectCoin(base: number) {
+    this.pickups++;
+    this.streak++;
+    this.events.collect();
+    let value =
+      base *
+      (this.blessing > 0 ? 2 : 1) *
+      (this.events.active === "Esther" ? 3 : 1);
+    if (this.events.hero === "Solomon") {
+      this.treasury += value;
+      value += Math.floor(this.treasury / 4);
+      this.treasury %= 4;
+    }
+    this.coins += value;
+    this.bonus += (this.multiplier - 1) * c.coinPoints * value;
+  }
   blessing = 0;
   activations = 0;
   shatters = 0;
@@ -271,7 +312,7 @@ export class Run {
       else i++;
     }
     this.magnet = Math.max(0, this.magnet - dt);
-    this.faith = Math.max(0, this.faith - dt);
+    this.faith = this.faith <= dt + 1e-9 ? 0 : this.faith - dt;
     this.blessing = Math.max(0, this.blessing - dt);
     this.shield = Math.max(0, this.shield - dt);
     this.speed = Math.min(c.maxSpeed, this.speed + c.acceleration * dt);
@@ -358,20 +399,48 @@ export class Run {
         this.bonus += c.closePoints;
         this.closeCalls++;
       }
-      if (row.power && Math.abs(d) < c.powerReach && lateral < c.powerReach) {
+      if (
+        row.power &&
+        (row.power !== "faith" ||
+          this.y >= c.clearance ||
+          !row.blocks[row.trail]) &&
+        Math.abs(d) < c.powerReach &&
+        lateral < c.powerReach
+      ) {
         if (row.power === "magnet") this.magnet = c.magnetSeconds;
-        else if (row.power === "faith") this.faith = c.faithSeconds;
+        else if (row.power === "faith")
+          this.shields = Math.min(c.shieldLimit, this.shields + 1);
         else this.blessing = c.blessingSeconds;
         this.activations++;
         row.power = null;
       }
-      if (d <= coinLead(row, 0) + c.magnetRange) {
+      if (row.gold) {
+        for (let j = 0; j < 9; j++) {
+          const bit = 1 << j;
+          if (!(row.gold & bit)) continue;
+          const gap = d - 3 * Math.floor(j / 3);
+          if (gap >= c.pickup) continue;
+          if (gap <= -c.pickup) {
+            row.gold &= ~bit;
+            continue;
+          }
+          if (
+            !this.magnet &&
+            Math.abs(this.x - ((j % 3) - 1) * c.lane) >= c.pickup
+          )
+            continue;
+          row.gold &= ~bit;
+          this.pickupY = this.y + c.coinHeight;
+          this.collectCoin(1);
+        }
+      }
+      if (d <= coinLead(row, 0) + this.magnetRange) {
         for (let j = 0; j < coinsPerRow; j++) {
           const bit = 1 << j;
           if ((row.coins | row.missed) & bit) continue;
           const lead = coinLead(row, j),
             gap = d - lead;
-          if (gap > c.magnetRange) break;
+          if (gap > this.magnetRange) break;
           if (gap <= -c.pickup) {
             row.missed |= bit;
             this.streak = 0;
@@ -391,14 +460,7 @@ export class Run {
           this.pickupY =
             (row.pulling & bit ? Math.max(this.y, this.events.lift) : lift) +
             c.coinHeight;
-          this.streak++;
-          this.events.collect();
-          const value =
-            (this.blessing > 0 ? 2 : 1) *
-            (row.ramp ? 2 : 1) *
-            (this.events.active === "Esther" ? 3 : 1);
-          this.coins += value;
-          this.bonus += (this.multiplier - 1) * c.coinPoints * value;
+          this.collectCoin(row.ramp ? 2 : 1);
         }
       }
       if (this.shield > 0 || Math.abs(d) > c.hitDepth) continue;
@@ -424,8 +486,7 @@ export class Run {
           }
           row.dodged = false;
           if (this.faith > 0) {
-            this.faith = 0;
-            this.shatters++;
+            this.smash();
             row.blocks[l] = null;
           } else this.hit = k;
         }

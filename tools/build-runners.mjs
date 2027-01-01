@@ -26,11 +26,34 @@ for (const name of [
   "Deborah",
   "Peter",
   "Gideon",
+  "Solomon",
+  "Ruth",
+  "Joseph",
+  "Nehemiah",
+  "Rebel",
+  "Harvester",
+  "Potiphar",
+  "Raider",
   "Royal",
   "Palace",
   "Centurion",
 ]) {
-  const joshua = name === "Joshua",
+  const palette = {
+    Solomon: ["#452774", "#c74629", "#26171a"],
+    Ruth: ["#eeae4c", "#247867", "#713621"],
+    Joseph: ["#fdce56", "#c42d46", "#271623"],
+    Nehemiah: ["#375a89", "#852c1a", "#272935"],
+    Rebel: ["#b6213f", "#631134", "#e3ae40"],
+    Harvester: ["#799039", "#385d30", "#ce8542"],
+    Potiphar: ["#faf2cf", "#089494", "#ecb62c"],
+    Raider: ["#513e77", "#363251", "#788797"],
+  }[name];
+  if (process.argv.includes("--prestige") && !palette) continue;
+  const solomon = name === "Solomon",
+    ruth = name === "Ruth",
+    joseph = name === "Joseph",
+    nehemiah = name === "Nehemiah";
+  const joshua = nehemiah || name === "Joshua",
     deborah = name === "Deborah",
     peter = name === "Peter",
     gideon = name === "Gideon";
@@ -40,17 +63,17 @@ for (const name of [
   )
     continue;
   const moses = name === "Moses",
-    esther = name === "Esther" || deborah,
+    esther = name === "Esther" || deborah || ruth,
     elijah = name === "Elijah",
-    paul = name === "Paul",
-    royal = name === "Royal",
-    palace = name === "Palace",
+    paul = joseph || name === "Paul",
+    royal = name === "Harvester" || name === "Raider" || name === "Royal",
+    palace = name === "Rebel" || name === "Potiphar" || name === "Palace",
     roman = name === "Centurion",
     guard = royal || palace || roman;
   if (guard && !compact) continue;
   const boy = name === "David",
     strong = name === "Samson",
-    court = name === "Daniel" || moses || esther || paul,
+    court = solomon || name === "Daniel" || moses || esther || paul,
     giant = name === "Goliath" || guard,
     sea = name === "Jonah" || peter;
   const skin = strong
@@ -60,66 +83,72 @@ for (const name of [
         : giant
           ? "#934325"
           : "#c87842",
-    hair = peter
-      ? "#a2a0a0"
-      : deborah
-        ? "#492316"
-        : gideon
-          ? "#a3441b"
-          : moses
-            ? "#e6dfd2"
-            : paul
-              ? "#554742"
-              : elijah
-                ? "#552217"
-                : esther
-                  ? "#261523"
-                  : court
-                    ? "#80533a"
-                    : strong
-                      ? "#381e18"
-                      : "#41251d",
-    cloth = joshua
-      ? "#126250"
-      : deborah
-        ? "#fff0ae"
-        : gideon
-          ? "#a1261c"
-          : peter
-            ? "#135699"
+    hair = palette
+      ? palette[2]
+      : peter
+        ? "#a2a0a0"
+        : deborah
+          ? "#492316"
+          : gideon
+            ? "#a3441b"
             : moses
-              ? "#eddec4"
-              : esther
-                ? "#d34474"
+              ? "#e6dfd2"
+              : paul
+                ? "#554742"
                 : elijah
-                  ? "#ac3911"
-                  : paul
-                    ? "#efe5c2"
-                    : roman
-                      ? "#b21a19"
-                      : palace
-                        ? "#6b268c"
-                        : royal
-                          ? "#883525"
-                          : boy
-                            ? "#308977"
-                            : court
-                              ? "#b98956"
-                              : strong
-                                ? "#92505a"
-                                : sea
-                                  ? "#1f787b"
-                                  : "#294160",
+                  ? "#552217"
+                  : esther
+                    ? "#261523"
+                    : court
+                      ? "#80533a"
+                      : strong
+                        ? "#381e18"
+                        : "#41251d",
+    cloth = palette
+      ? palette[0]
+      : joshua
+        ? "#126250"
+        : deborah
+          ? "#fff0ae"
+          : gideon
+            ? "#a1261c"
+            : peter
+              ? "#135699"
+              : moses
+                ? "#eddec4"
+                : esther
+                  ? "#d34474"
+                  : elijah
+                    ? "#ac3911"
+                    : paul
+                      ? "#efe5c2"
+                      : roman
+                        ? "#b21a19"
+                        : palace
+                          ? "#6b268c"
+                          : royal
+                            ? "#883525"
+                            : boy
+                              ? "#308977"
+                              : court
+                                ? "#b98956"
+                                : strong
+                                  ? "#92505a"
+                                  : sea
+                                    ? "#1f787b"
+                                    : "#294160",
     trim = boy ? "#9acb94" : strong ? "#d19975" : "#f7be60",
-    coat = deborah
-      ? "#047b7e"
-      : moses
-        ? "#9b3124"
-        : esther
-          ? "#712080"
-          : paul
-            ? "#174b80"
-            : "#405888",
+    coat = palette
+      ? palette[1]
+      : deborah
+        ? "#047b7e"
+        : moses
+          ? "#9b3124"
+          : esther
+            ? "#712080"
+            : paul
+              ? "#174b80"
+              : "#405888",
     leather = "#65331d",
     gold = "#edaa43",
     ink = "#28151b",
@@ -199,17 +228,19 @@ for (const name of [
       n,
     );
   }
-  const vest = palace
-    ? "#842ba8"
-    : royal
-      ? "#984629"
-      : roman
-        ? "#606473"
-        : strong
-          ? skin
-          : giant
-            ? "#a06132"
-            : cloth;
+  const vest = palette
+    ? palette[1]
+    : palace
+      ? "#842ba8"
+      : royal
+        ? "#984629"
+        : roman
+          ? "#606473"
+          : strong
+            ? skin
+            : giant
+              ? "#a06132"
+              : cloth;
   skinPart(
     spine,
     vest,
@@ -660,11 +691,62 @@ for (const name of [
         ]);
     }
   }
-  if (esther && !deborah) {
+  if (joseph || solomon) {
+    const colors = joseph
+      ? [
+          "#f0811f",
+          "#0caea9",
+          "#fecc45",
+          "#3a4792",
+          "#e83942",
+          "#ffc047",
+          "#02998d",
+        ]
+      : [
+          "#ffc344",
+          "#be382c",
+          "#913279",
+          "#efc144",
+          "#913279",
+          "#be382c",
+          "#ffc344",
+        ];
+    for (let i = -3; i <= 3; i++) {
+      const x = i * 0.056;
+      strand(spine, colors[i + 3], [
+        [x, 1.448, 0.095, 0.035],
+        [x, 1.33, 0.186, 0.039],
+        [x, 1.05, 0.203, 0.042],
+        [x * 1.19, 1.0, 0.18, 0.042],
+        [x * 1.26, 0.957 + 0.008 * Math.abs(i), 0.166, 0.038],
+      ]);
+    }
+  }
+  if (ruth || nehemiah) {
+    stripe(
+      head,
+      ruth ? "#269886" : "#b14226",
+      0,
+      0.012,
+      1.7,
+      0.238,
+      0.238,
+      0.085,
+      24,
+    );
+    for (let i = -2; i <= 2; i++)
+      strand(head, gold, [
+        [0.19, 1.66, 0.149, 0.012],
+        [0.2 + i * 0.024, 1.75, 0.165, 0.018],
+        [0.21 + i * 0.032, 1.79 - 0.012 * Math.abs(i), 0.16, 0.002],
+      ]);
+  }
+  if ((esther && !deborah && !ruth) || solomon) {
     // Circlet with pointed gold leaves and inset turquoise stones.
     stripe(head, gold, 0, 0.012, 1.702, 0.228, 0.226, 0.058, 24);
-    for (let i = 0; i < 10; i++) {
-      const a = (i * tau) / 10,
+    const leaves = compact && solomon ? 7 : 10;
+    for (let i = 0; i < leaves; i++) {
+      const a = (i * tau) / leaves,
         x = 0.215 * sin(a),
         z = 0.012 - 0.216 * cos(a);
       strand(head, "#ffda61", [
@@ -740,7 +822,13 @@ for (const name of [
   }
   if (giant) {
     // Segmented armor and helmet. Keep the spear braced against the torso.
-    const metal = roman ? "#949aa8" : palace ? "#cb8a31" : "#9c6134";
+    const metal = palette
+      ? palette[2]
+      : roman
+        ? "#949aa8"
+        : palace
+          ? "#cb8a31"
+          : "#9c6134";
     skinPart(head, metal, 0, 0.01, [
       [1.73, 0.23, 0.226],
       [1.805, 0.222, 0.214],
@@ -829,7 +917,7 @@ for (const name of [
       tracks = [],
       rot = bones.map(() => []);
     const samples =
-      compact && (esther || guard)
+      compact && (esther || guard || palette)
         ? key === "run"
           ? 40
           : 16

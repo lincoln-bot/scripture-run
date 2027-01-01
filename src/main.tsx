@@ -115,6 +115,12 @@ const game = new Session(
 // Temporary recovery for a missing optional model. Leave saved ownership intact.
 if (standalone && new URLSearchParams(location.search).has("starter"))
   game.runner = runners[0];
+function activateShield() {
+  if (game.activateShield()) {
+    sound.effect("dome");
+    buzz(45);
+  }
+}
 function activateFaith() {
   if (game.active && game.run.events.activate()) {
     sound.effect("power");
@@ -198,7 +204,7 @@ function world({
   const tokens = new T.InstancedMesh(
     token.geometry,
     token.material,
-    game.run.rows.length * coinsPerRow,
+    game.run.rows.length * (coinsPerRow + 9),
   );
   tokens.frustumCulled = false;
   tokens.instanceMatrix.setUsage(T.DynamicDrawUsage);
@@ -438,6 +444,7 @@ function Course({
         torches,
         survivors,
         smashed,
+        shatters,
       );
     }
     trials.update(run.trial, active, calm);
@@ -667,6 +674,27 @@ function Course({
             lane[k].visible = row.rolling !== j && row.blocks[j] === kinds[k];
         }
       }
+      if (row.gold)
+        for (let j = 0; j < 9; j++) {
+          if (!(row.gold & (1 << j))) continue;
+          const z = gap + 3 * Math.floor(j / 3);
+          if (z < (art.compact ? -43 : -65) || z > c.pickup) continue;
+          const pull = run.magnet
+            ? T.MathUtils.smoothstep(z, -run.magnetRange, -c.pickup)
+            : 0;
+          transform.scale.setScalar(1.15);
+          transform.position.set(
+            T.MathUtils.lerp(((j % 3) - 1) * c.lane, run.x, pull),
+            1.22 +
+              0.16 * Math.sin(time * 5 + j) +
+              pull * elevation +
+              (row.harvest ? Math.max(0, -z - 28) * 0.31 : 0),
+            z,
+          );
+          transform.rotation.y = time * 4 + j * 0.72;
+          transform.updateMatrix();
+          tokens.setMatrixAt(tokens.count++, transform.matrix);
+        }
       for (let j = 0; j < coinsPerRow; j++) {
         const lead = coinLead(row, j),
           z = gap + lead;
@@ -675,7 +703,7 @@ function Course({
         if (!scale) continue;
         const pull =
           row.pulling & (1 << j)
-            ? T.MathUtils.smoothstep(z, -c.magnetRange, -c.pickup)
+            ? T.MathUtils.smoothstep(z, -run.magnetRange, -c.pickup)
             : 0;
         transform.scale.setScalar(scale);
         transform.position.set(
@@ -855,7 +883,7 @@ function Course({
     }
     const bar = document.getElementById("bar");
     if (bar && selected === null)
-      bar.style.transform = "scaleX(" + remaining / c.quiz + ")";
+      bar.style.transform = "scaleX(" + remaining / game.quizDuration + ")";
     const shield = document.getElementById("shield");
     if (shield) shield.hidden = run.shield <= 0;
     showNumber("coins", phase === "menu" ? game.bank : run.coins);
@@ -1036,6 +1064,11 @@ function App() {
         previous = performance.now();
         game.crash();
       }
+      if (
+        !e.repeat &&
+        (e.code === "KeyE" || e.code === "ShiftLeft" || e.code === "ShiftRight")
+      )
+        activateShield();
       if (e.code === "KeyF") activateFaith();
       if (actions[e.code] && game.active) {
         e.preventDefault();
@@ -1239,6 +1272,14 @@ function App() {
       )}
       {playing && (
         <>
+          <button
+            id="shield-stock"
+            title="Shield of Faith (E / Shift)"
+            onClick={activateShield}
+          >
+            <span aria-hidden="true">🛡️</span>
+            <strong id="stock-count">×{game.run.shields}</strong>
+          </button>
           <button
             id="faith-power"
             aria-label={"Faith power · " + signatures[runner.name][0]}

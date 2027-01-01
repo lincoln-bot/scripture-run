@@ -32,6 +32,10 @@ for (const name of [
   "Deborah",
   "Peter",
   "Gideon",
+  "Solomon",
+  "Ruth",
+  "Joseph",
+  "Nehemiah",
 ]) {
   test(name + " planted feet and animated clearance", async () => {
     const bytes = await readFile(

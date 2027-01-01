@@ -199,12 +199,12 @@ test("review sheet matches all distinct questions and references", async () => {
 });
 test("legacy balances, prices, ownership and selection persist with the run deposit", () => {
   const s = storage();
-  s.setItem(totalsKey, JSON.stringify({ coins: 3000, high: 400 }));
+  s.setItem(totalsKey, JSON.stringify({ coins: 9500, high: 400 }));
   const g = new Session(s);
   assert.equal(g.runner.name, "David");
   for (const [name, balance] of [
-    ["Samson", 2500],
-    ["Daniel", 1500],
+    ["Samson", 8000],
+    ["Daniel", 5000],
     ["Jonah", 0],
   ]) {
     assert.ok(g.choose(name));
@@ -247,18 +247,19 @@ test("legacy seen IDs are excluded and reload continues the stored deck", () => 
 });
 test("all coin heroes retain purchases after reloading and reselecting", () => {
   const store = storage();
-  store.setItem(totalsKey, JSON.stringify({ coins: 18000 }));
-  let balance = 18000;
+  store.setItem(totalsKey, JSON.stringify({ coins: 142500 }));
+  let balance = 142500;
   for (const [name, cost] of Object.entries({
     David: 0,
-    Samson: 500,
-    Daniel: 1000,
-    Jonah: 1500,
-    Moses: 2000,
-    Elijah: 2500,
-    Esther: 3000,
-    Paul: 4000,
-    Joshua: 3500,
+    Samson: 1500,
+    Daniel: 3000,
+    Jonah: 5000,
+    Moses: 8000,
+    Elijah: 12000,
+    Esther: 16000,
+    Paul: 22000,
+    Joshua: 30000,
+    Solomon: 45000,
   })) {
     const g = new Session(store);
     assert.ok(g.choose(name));
@@ -269,7 +270,7 @@ test("all coin heroes retain purchases after reloading and reselecting", () => {
     assert.ok(reloaded.choose(name));
     assert.equal(reloaded.bank, balance);
   }
-  assert.equal(new Session(store).unlocked.size, 9);
+  assert.equal(new Session(store).unlocked.size, 10);
 });
 
 test("only a strictly better finished run gets a record card", () => {

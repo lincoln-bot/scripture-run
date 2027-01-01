@@ -78,13 +78,34 @@ export function trialFx() {
   const roller = stone.finish(),
     strip = markings.finish();
   const flare = new T.Mesh(new T.PlaneGeometry(3.4, 1.8), halo("#ff5709"));
-  root.add(strip, roller, flare);
+  const front = batch(ink);
+  for (let i = 0; i < 5; i++) {
+    front.add(
+      i % 2 ? "#71152a" : "#ab2520",
+      0,
+      i * 0.5 + 0.25,
+      0,
+      1.98,
+      0.47,
+      0.65,
+    );
+    front.add("#ff9a2b", 0, i * 0.5 + 0.25, 0.34, 1.88, 0.06, 0.04);
+  }
+  const barrier = front.finish();
+  const gates = [barrier, barrier.clone(), barrier.clone()];
+  root.add(strip, roller, flare, ...gates);
   root.visible = false;
   function update(trial: IncomingTrial, running: boolean, calm: boolean) {
     root.visible = running && trial.active;
     if (root.visible) {
       const z = trial.z;
       root.position.x = trial.lane * c.lane;
+      for (let i = 0; i < 3; i++) {
+        const gate = gates[i];
+        gate.visible = trial.double && i !== trial.lane + 1;
+        if (gate.visible)
+          gate.position.set((i - 1 - trial.lane) * c.lane, 0, trial.gateZ);
+      }
       roller.position.set(0, 0.39, z);
       roller.rotation.x = calm ? 0 : (z + c.trialSpeed * c.trialWarning) * 0.9;
       flare.position.set(0, 0.42, z + 0.16);
@@ -99,11 +120,7 @@ export function trialFx() {
     if (!running) return;
     const pill = document.getElementById("trial-alert");
     if (!pill) return;
-    const text = trial.active
-      ? trial.label
-      : trial.reward > 0
-        ? rewardText
-        : "";
+    const text = trial.active ? trial.hint : trial.reward > 0 ? rewardText : "";
     if (pill.textContent !== text) {
       pill.textContent = text;
       pill.classList.toggle("overcome", trial.reward > 0);

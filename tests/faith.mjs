@@ -25,8 +25,8 @@ function row(z, kind = null) {
     coins: 511,
   };
 }
-test("All twelve powers require 25 pickups, spend once and expire on simulation time", () => {
-  assert.equal(runners.length, 12);
+test("All sixteen powers require 25 pickups, spend once and expire on simulation time", () => {
+  assert.equal(runners.length, 16);
   for (const { name } of runners) {
     assert.ok(signatures[name]);
     const r = new Run(name);
@@ -38,7 +38,7 @@ test("All twelve powers require 25 pickups, spend once and expire on simulation 
     assert.equal(r.events.activate(), false);
     r.advance(4.99);
     assert.equal(r.events.active, name);
-    r.advance(name === "Deborah" ? 1.01 : 0.01);
+    r.advance(name === "Deborah" || name === "Nehemiah" ? 1.01 : 0.01);
     assert.equal(r.events.active, null);
     assert.equal(r.events.charge, 0);
   }
@@ -90,7 +90,7 @@ test("Jericho targets only stone within 60m and Gideon doubles only newly earned
 test("Prophetic Slow-Mo slows by 30%, Elijah accelerates, water powers attract and clear low obstacles", () => {
   for (const name of ["Deborah", "Peter", "Jonah", "Elijah"]) {
     const r = powered(name);
-    r.speed = 21;
+    r.speed = c.maxSpeed;
     r.rows = [
       { ...row(3, name === "Deborah" ? null : "barrel"), trail: 2, coins: 255 },
     ];
@@ -98,7 +98,12 @@ test("Prophetic Slow-Mo slows by 30%, Elijah accelerates, water powers attract a
     assert.ok(
       Math.abs(
         r.distance -
-          4.2 * (name === "Deborah" ? 0.7 : name === "Elijah" ? 1.2 : 1),
+          0.2 *
+            Math.min(
+              c.speedLimit,
+              c.maxSpeed *
+                (name === "Deborah" ? 0.7 : name === "Elijah" ? 1.2 : 1),
+            ),
       ) < 1e-5,
     );
     assert.equal(r.coins, name === "Deborah" ? 0 : 1);
@@ -117,7 +122,7 @@ test("Esther triples pickups while rain gives 20 shekels independently", () => {
 test("Quest gates, Red Sea boundaries, quiz and relic progress survive reload", () => {
   const store = storage();
   let g = new Session(store);
-  g.bank = 3500;
+  g.bank = 30000;
   for (const name of ["Peter", "Deborah", "Gideon"])
     assert.equal(g.choose(name), false);
   assert.ok(g.choose("Joshua"));
@@ -126,24 +131,33 @@ test("Quest gates, Red Sea boundaries, quiz and relic progress survive reload", 
   g.run.rows = [];
   g.run.distance = 740;
   g.run.speed = c.maxSpeed;
-  g.advance(770 / 21);
+  g.advance(770 / c.maxSpeed);
   assert.equal(g.progress.sea, 750);
   g = new Session(store);
   g.start();
   g.run.rows = [];
   g.run.distance = 750;
   g.run.speed = c.maxSpeed;
-  g.advance(251 / 21);
+  for (let i = 0; i < 2; i++) {
+    g.advance(751 / c.maxSpeed);
+    assert.ok(!g.unlocked.has("Peter"));
+    g = new Session(store);
+    g.start();
+    g.run.rows = [];
+    g.run.distance = 750;
+    g.run.speed = c.maxSpeed;
+  }
+  g.advance(251 / c.maxSpeed);
   assert.ok(g.unlocked.has("Peter"));
-  for (let i = 1; i <= 15; i++) {
+  for (let i = 1; i <= 40; i++) {
     g = new Session(store);
     g.start();
     g.crash();
     g.advance(0.8);
     g.answer(g.question.correctIndex);
-    assert.equal(g.unlocked.has("Deborah"), i >= 15);
+    assert.equal(g.unlocked.has("Deborah"), i >= 40);
   }
-  for (const relic of ["torch", "torch", "scroll", "torch"]) {
+  for (const relic of [...Array(10).fill("torch"), "scroll"]) {
     g = new Session(store);
     g.start();
     g.run.rows = [{ ...row(0.5), relic }];

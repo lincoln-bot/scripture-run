@@ -272,7 +272,12 @@ export function orbPool(software: boolean) {
   function place(kind: Power, x: number, z: number, d: number, calm: boolean) {
     const { group, gem } = pool[kind];
     group.visible = true;
-    group.position.set(x, 1.22 + (calm ? 0 : 0.085 * Math.sin(d * 0.26)), z);
+    group.position.set(
+      x,
+      (kind === "faith" ? 2.18 : 1.22) +
+        (calm ? 0 : 0.085 * Math.sin(d * 0.26)),
+      z,
+    );
     gem.rotation.z = calm ? 0 : d * 0.18;
     gem.rotation.y = calm ? 0 : 0.52 * Math.sin(d * 0.19);
   }

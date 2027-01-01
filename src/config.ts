@@ -11,7 +11,7 @@ export const config = {
   drop: 0.063,
   slide: 0.5,
   startSpeed: 11.5,
-  maxSpeed: 21,
+  maxSpeed: 23,
   get speedLimit() {
     return this.startSpeed * 2.2;
   }, // absolute cap, including temporary boosts
@@ -21,7 +21,7 @@ export const config = {
   trialWarning: 1.2,
   trialSpeed: 32,
   trialPoints: 75,
-  acceleration: 0.23,
+  acceleration: 0.34,
   firstRow: 21,
   rowSpacing: 18,
   busyRows: 5,
@@ -78,7 +78,9 @@ export const config = {
   phaseMetres: 500,
   magnetSeconds: 8,
   magnetRange: 7,
-  faithSeconds: 10,
+  faithSeconds: 6,
+  shieldLimit: 3,
+  secondQuiz: 8,
   blessingSeconds: 10,
   powerReach: 0.9,
   footSpacing: 3.2,

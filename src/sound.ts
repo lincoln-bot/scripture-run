@@ -244,6 +244,7 @@ class AudioEngine {
       | "correct"
       | "caught"
       | "power"
+      | "dome"
       | "shatter",
     streak = 1,
   ) {
@@ -282,6 +283,13 @@ class AudioEngine {
         case "power":
           tone(510, 1020, 0.27, 0.12);
           tone(765, 1530, 0.33, 0.085, 0.065);
+          break;
+        case "dome":
+          tone(392, 392, 0.73, 0.09, 0, "triangle");
+          tone(493, 494, 0.69, 0.072, 0.055);
+          tone(586, 587, 0.65, 0.063, 0.095);
+          tone(782, 784, 0.62, 0.06, 0.15);
+          tone(1174, 1175, 0.46, 0.025, 0.19);
           break;
         case "shatter":
           tone(1540, 510, 0.19, 0.14, 0, "triangle");

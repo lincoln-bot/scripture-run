@@ -168,3 +168,79 @@ main[data-phase="running"] .song-toast:has(~ .reward-strip span:not([hidden])) {
     top: calc(env(safe-area-inset-top) + 66px);
   }
 }
+#shield-stock {
+  position: absolute;
+  bottom: calc(42px + env(safe-area-inset-bottom));
+  left: max(20px, env(safe-area-inset-left));
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 12px;
+  height: 64px;
+  font:
+    700 23px "Barlow Condensed",
+    sans-serif;
+  color: #ffe8aa;
+  border: 2px solid #ffd574;
+  background: linear-gradient(#56384a, #23132b);
+  border-radius: 32px;
+  box-shadow: 0 4px 12px #27112499;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+#shield-stock:disabled {
+  opacity: 0.65;
+}
+#shield-stock.lit {
+  opacity: 1;
+  box-shadow: 0 0 18px #ffbd26;
+  background: #79430d;
+}
+.gallery .runner-cards button.elite {
+  border: 2px solid #ffce4e;
+  box-shadow: inset 0 0 12px #ffc13975;
+}
+.gallery .runner-cards button.elite[aria-pressed="true"] {
+  outline: 2px solid #fff2ba;
+}
+.prestige-info {
+  margin: 4px auto 0;
+  width: fit-content;
+  max-width: 95vw;
+  padding: 3px 10px;
+  color: #ffdf86;
+  background: #2d1328e3;
+  border-radius: 12px;
+  font:
+    600 clamp(12px, 3.8vw, 16px)/1.2 "Barlow Condensed",
+    sans-serif;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.unlock-meter {
+  display: block;
+  margin: 4px auto 7px;
+  width: min(72vw, 300px);
+  height: 7px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #41202a;
+  accent-color: #ffcc53;
+}
+.unlock-meter::-webkit-progress-bar {
+  background: #41202a;
+}
+.unlock-meter::-webkit-progress-value {
+  background: linear-gradient(90deg, #e68e17, #ffdd76);
+}
+.gallery .selectRunner span {
+  font-size: clamp(17px, min(6vw, 3.4dvh), 26px);
+  letter-spacing: 0.045em;
+  gap: 8px;
+  white-space: nowrap;
+}
+.gallery .runner-cards button.elite span {
+  font-size: clamp(12px, 3.7vw, 16px);
+}

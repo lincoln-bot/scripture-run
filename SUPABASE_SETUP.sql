@@ -12,7 +12,7 @@ create table if not exists public.leaderboard (
 );
 alter table public.leaderboard drop constraint if exists leaderboard_hero_check;
 alter table public.leaderboard add constraint leaderboard_hero_check
-  check (hero in ('David','Samson','Daniel','Jonah','Moses','Elijah','Esther','Paul','Joshua','Deborah','Peter','Gideon'));
+  check (hero in ('David','Samson','Daniel','Jonah','Moses','Elijah','Esther','Paul','Joshua','Deborah','Peter','Gideon','Solomon','Ruth','Joseph','Nehemiah'));
 create index if not exists leaderboard_order on public.leaderboard(score desc,updated_at,id);
 alter table public.leaderboard enable row level security;
 drop policy if exists runners_read on public.leaderboard;

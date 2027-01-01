@@ -71,25 +71,30 @@ test("an attracted coin finishes travelling when the magnet expires", () => {
   assert.equal(r.magnet, 0);
   assert.ok(row.coins & 1);
 });
-test("Shield of Faith eats one obstacle exactly once without tripping or spending a revive", () => {
+test("Shield of Faith stores a pickup and smashes repeatedly without tripping or spending a revive", () => {
   const g = new Session({ getItem: () => null, setItem: () => {} });
   g.start();
   const r = clean(g.run);
   meet(r, "faith");
-  assert.equal(r.faith, 10);
+  assert.equal(r.faith, 0);
+  assert.equal(r.shields, 2);
+  assert.ok(g.activateShield());
+  assert.ok(!g.activateShield());
+  assert.equal(r.shields, 1);
   r.rows[0].blocks[1] = "barrel";
   r.rows[1].blocks[1] = "pillar";
   g.advance(0.18);
   assert.equal(g.phase, "running");
   assert.equal(g.revives, 0);
   assert.equal(r.shatters, 1);
-  assert.equal(r.faith, 0);
+  assert.ok(r.faith > 5);
   assert.equal(r.rows[0].blocks[1], null);
   g.advance(4);
-  assert.equal(g.phase, "stumbling");
-  assert.equal(r.shatters, 1);
+  assert.equal(g.phase, "running");
+  assert.equal(r.shatters, 2);
+  assert.ok(r.bonus >= 200);
 });
-test("revive protection takes priority over the one-hit shield", () => {
+test("revive protection takes priority over the stored shield", () => {
   const r = clean();
   meet(r, "faith");
   r.shield = 2;
@@ -97,7 +102,8 @@ test("revive protection takes priority over the one-hit shield", () => {
   r.advance(0.3);
   assert.equal(r.hit, null);
   assert.equal(r.shatters, 0);
-  assert.ok(r.faith > 9);
+  assert.equal(r.shields, 2);
+  assert.equal(r.faith, 0);
   r.rows = [];
   r.advance(9.71);
   assert.equal(r.faith, 0);
@@ -131,7 +137,7 @@ test("blessing doubles the wallet, not the streak count; paused timers and quiz 
   assert.equal(g.run.streak, 0);
   assert.equal(g.score, 0);
 });
-test("power rows cycle on walkable lanes, recycle correctly and never duplicate a visible type", (t) => {
+test("power rows cycle on open or jump lanes, recycle correctly and never duplicate a visible type", (t) => {
   // Random trial reservations can replace every occurrence of one power
   // in this short sample. Keep trials enabled on a repeatable course.
   t.mock.method(Math, "random", () => 0.5);
@@ -142,7 +148,10 @@ test("power rows cycle on walkable lanes, recycle correctly and never duplicate 
     const visible = new Set();
     for (const row of r.rows) {
       if (!row.power) continue;
-      assert.equal(row.blocks[row.trail], null);
+      assert.equal(
+        row.blocks[row.trail],
+        row.power === "faith" ? "cart" : null,
+      );
       assert.ok(!visible.has(row.power));
       visible.add(row.power);
       seen.add(row.power);

@@ -10,9 +10,17 @@ import {
   spacing,
 } from "../src/game.ts";
 import { config as c } from "../src/config.ts";
-test("every row has a reachable open lane, even at maximum speed", () => {
+test("every row has a reachable escape, even at maximum speed", () => {
   assert.ok((c.rowSpacing - 2 * c.hitDepth) / c.maxSpeed > 2 * c.laneSeconds);
-  for (let i = 0; i < 5000; i++) assert.ok(generate(i).blocks.includes(null));
+  for (let i = 0; i < 5000; i++) {
+    const blocks = generate(i).blocks;
+    assert.ok(
+      blocks.includes(null) ||
+        blocks.includes("barrel") ||
+        blocks.every((k) => k === "cart") ||
+        blocks.every((k) => k === "arch"),
+    );
+  }
 });
 test("lane timing and buffer", () => {
   const r = new Run();
@@ -90,20 +98,43 @@ test("busy sections have breaks and a continuous route at the cap", () => {
     assert.ok(row.z > last);
     assert.ok(row.z - last > c.maxSpeed * 2 * c.laneSeconds + 2 * c.hitDepth);
     if (row.blocks.every((k) => !k)) empty++;
-    const open = row.blocks.indexOf(null) - 1;
+    const open = row.blocks.includes(null)
+      ? row.blocks.indexOf(null) - 1
+      : row.rolling >= 0
+        ? row.rolling - 1
+        : r.lane;
     assert.ok(open >= -1);
-    const delta = open - r.lane;
-    for (let i = 0; i < Math.abs(delta); i++)
-      r.input(delta > 0 ? "right" : "left");
     const end = row.z + c.hitDepth + 0.05;
-    // Follow the same walkable route, jumping only for a telegraphed trial.
+    // Respond to each row using the same inputs available to a player.
     while (r.distance < end - 1e-7 && !r.hit) {
+      if (
+        !r.trial.active &&
+        row.blocks.some(Boolean) &&
+        !r.move &&
+        r.lane !== open
+      )
+        r.input(open > r.lane ? "right" : "left");
+      if (
+        r.trial.active &&
+        r.trial.double &&
+        r.lane !== r.trial.lane &&
+        !r.move
+      )
+        r.input(r.trial.lane > r.lane ? "right" : "left");
+      if (
+        row.blocks[open + 1] &&
+        row.z > r.distance &&
+        row.z - r.distance < c.rise * c.maxSpeed &&
+        r.air < 0 &&
+        !r.slide
+      )
+        r.input(row.blocks[open + 1] === "arch" ? "slide" : "jump");
       if (r.trial.active && r.trial.remaining <= c.rise && r.air < 0)
         r.input("jump");
       r.advance(Math.min(1 / 60, (end - r.distance) / c.maxSpeed));
     }
     assert.equal(r.hit, null);
-    assert.equal(r.lane, open);
+    if (row.blocks.some(Boolean)) assert.equal(r.lane, open);
     last = row.z;
   }
   assert.ok(empty >= Math.floor(295 / (c.busyRows + c.restRows)));

@@ -5,6 +5,7 @@ import { config as c } from "./config";
 import type { Run } from "./game";
 import { verses } from "./faith";
 
+let stockState = -1;
 let previousMeter: HTMLElement | null = null,
   previousFill = -1,
   previousSeconds = -1,
@@ -18,6 +19,7 @@ export function syncPowerHUD(
   oldTorches: number,
   survivors: number,
   smashed: number,
+  shatters: number,
 ) {
   const e = run.events;
   const meter = document.getElementById("faith-power");
@@ -32,6 +34,24 @@ export function syncPowerHUD(
     surge = Math.ceil(e.surge),
     trim = scrolls >= 3;
   const fresh = previousMeter !== meter;
+  const state =
+    run.shields + 4 * Math.ceil(run.faith) + 40 * Math.ceil(run.shield);
+  if (fresh || state !== stockState) {
+    const stock = document.getElementById(
+      "shield-stock",
+    ) as HTMLButtonElement | null;
+    const badge = document.getElementById("stock-count");
+    if (stock && badge) {
+      stockState = state;
+      stock.disabled = !run.shields || run.faith > 0 || run.shield > 0;
+      stock.classList.toggle("lit", run.faith > 0);
+      badge.textContent = "×" + run.shields;
+      stock.setAttribute(
+        "aria-label",
+        "Shield of Faith, " + run.shields + " stored",
+      );
+    }
+  }
   if (
     fresh ||
     pct !== previousFill ||
@@ -53,23 +73,25 @@ export function syncPowerHUD(
   }
   previousMeter = meter;
   const note =
-    e.survivors > survivors
-      ? "+500 Surge Survivor"
-      : e.scrolls > oldScrolls
-        ? verses[(scrolls - 1) % verses.length] +
-          "\n+100 Shekels · " +
-          (scrolls === 3
-            ? "Radiant Faith unlocked"
-            : scrolls < 3
-              ? "Scroll " + scrolls + "/3"
-              : "Scroll " + scrolls)
-        : e.torches > oldTorches
-          ? torches === 3
-            ? "Gideon unlocked!"
-            : "Gideon Torch · " + torches + (torches < 3 ? " / 3" : "")
-          : e.smashed > smashed && e.hero === "David"
-            ? "+" + (e.smashed - smashed) * 25 + " Stone Slingshot"
-            : "";
+    run.shatters > shatters
+      ? "+100 Faith Smash!"
+      : e.survivors > survivors
+        ? "+500 Surge Survivor"
+        : e.scrolls > oldScrolls
+          ? verses[(scrolls - 1) % verses.length] +
+            "\n+100 Shekels · " +
+            (scrolls === 3
+              ? "Radiant Faith unlocked"
+              : scrolls < 3
+                ? "Scroll " + scrolls + "/3"
+                : "Scroll " + scrolls)
+          : e.torches > oldTorches
+            ? torches === 10
+              ? "Gideon unlocked!"
+              : "Gideon Torch · " + torches + (torches < 10 ? " / 10" : "")
+            : e.smashed > smashed && e.hero === "David"
+              ? "+" + (e.smashed - smashed) * 25 + " Stone Slingshot"
+              : "";
   if (!note) return;
   const toast = document.getElementById("faith-toast");
   if (toast) {
@@ -173,7 +195,35 @@ export function faithFx() {
   const ring = loop.finish(),
     wave = ring.clone();
   const glow = new T.Mesh(new T.PlaneGeometry(3.4, 3.4), halo("#ffc245"));
-  root.add(glow, ring, wave);
+  const dome = new T.Mesh(
+    new T.SphereGeometry(1, 16, 10),
+    new T.MeshBasicMaterial({
+      color: 0xffcd38,
+      transparent: true,
+      opacity: 0.2,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+    }),
+  );
+  const rim = ring.clone(),
+    orbit = ring.clone();
+  const bricks = batch(ink);
+  for (let i = 0; i < 4; i++)
+    for (let j = 0; j < 3; j++) {
+      const x = (j - 1) * 0.68 + ((i % 2) - 0.5) * 0.21;
+      bricks.add(
+        i === 3 ? "#ecba65" : (i + j) % 2 ? "#81625c" : "#b59171",
+        x,
+        i * 0.41 + 0.21,
+        0,
+        0.65,
+        0.38,
+        0.38,
+      );
+      bricks.add("#ffdc75", x, i * 0.41 + 0.38, 0.2, 0.64, 0.026, 0.025);
+    }
+  const wall = bricks.finish();
+  root.add(glow, ring, wave, dome, rim, orbit, wall);
   function update(r: Run, visible: boolean) {
     root.visible = visible;
     if (!visible) return;
@@ -182,6 +232,19 @@ export function faithFx() {
       t = r.distance * 0.22,
       y = Math.max(r.y, e.lift),
       x = r.x;
+    dome.visible = rim.visible = orbit.visible = r.faith > 0;
+    if (dome.visible) {
+      dome.position.set(x, y + 0.96, 0);
+      dome.scale.set(1.01, 1.23, 1.01);
+      rim.position.copy(dome.position);
+      rim.scale.set(1.18, 1.43, 1.18);
+      orbit.position.copy(dome.position);
+      orbit.rotation.x = Math.PI / 2 + 0.24 * Math.sin(t);
+      orbit.scale.setScalar(1.18);
+      dome.material.opacity = 0.21 + 0.05 * Math.sin(3 * t);
+    }
+    wall.visible = a === "Nehemiah";
+    if (wall.visible) wall.position.set(x, y, -1.2);
     for (const p of pools) p.count = 0;
     parchment.visible = fire.visible = false;
     for (const row of r.rows) {
@@ -210,6 +273,7 @@ export function faithFx() {
     wave.visible =
       a === "Daniel" ||
       a === "Moses" ||
+      a === "Solomon" ||
       a === "Joshua" ||
       a === "Jonah" ||
       a === "Peter";
@@ -254,7 +318,7 @@ export function faithFx() {
             0.85,
             Math.cos(t + (i * Math.PI) / 3),
           );
-      if (a === "Esther")
+      if (a === "Esther" || a === "Ruth")
         for (let i = 0; i < 20; i++)
           put(
             sparks,

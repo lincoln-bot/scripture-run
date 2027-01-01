@@ -31,7 +31,7 @@ export class FaithEvents {
   shots = Array.from({ length: 6 }, () => ({ z: -1, lane: 0 }));
   constructor(hero: Hero) {
     this.hero = hero;
-    this.duration = hero === "Deborah" ? 6 : 5;
+    this.duration = hero === "Deborah" || hero === "Nehemiah" ? 6 : 5;
   }
   get active() {
     return this.remaining > 0 ? this.hero : null;
@@ -40,7 +40,13 @@ export class FaithEvents {
     return this.duration - this.remaining;
   }
   get pace() {
-    return this.active === "Deborah" ? 0.7 : this.active === "Elijah" ? 1.2 : 1;
+    return this.active === "Deborah"
+      ? 0.7
+      : this.active === "Joseph"
+        ? 1.18
+        : this.active === "Elijah"
+          ? 1.2
+          : 1;
   }
   get magnetic() {
     return (
@@ -85,6 +91,7 @@ export class FaithEvents {
       row.blocks.fill(null);
       row.blocks[lane] = "pillar";
       row.warning = lane;
+      row.power = null;
       row.trail = (lane + 1) % 3;
       row.arc = row.ramp = false;
       row.rolling = -1;
@@ -94,7 +101,8 @@ export class FaithEvents {
       }
       return;
     }
-    if (row.ramp || row.power || row.rolling >= 0) return;
+    if (!row.blocks.includes(null) || row.ramp || row.power || row.rolling >= 0)
+      return;
     if (row.z >= this.nextScroll) {
       row.relic = "scroll";
       this.nextScroll += c.scrollInterval + Math.random() * 120 - 60;
@@ -190,10 +198,45 @@ export class FaithEvents {
     }
     if (!this.remaining || d < -c.hitDepth) return;
     const name = this.hero;
+    if (name === "Solomon" && d <= 65) {
+      for (let i = 0; i < 3; i++)
+        if (row.blocks[i]) {
+          row.blocks[i] = null;
+          row.gold |= 1 << i;
+          this.smashed++;
+        }
+      return;
+    }
+    if (name === "Ruth" && !row.harvest && d >= 0 && d <= 36) {
+      row.harvest = true;
+      // Exclude any ranks already behind the runner when the power fires.
+      row.gold = d > 6 ? 511 : d > 3 ? 63 : 7;
+      return;
+    }
+    if (name === "Joseph" && d <= run.velocity * 0.29) {
+      const lane = run.lane + 1,
+        obstacle = row.blocks[lane];
+      if (!obstacle) return;
+      const open = row.blocks.indexOf(null);
+      if (open !== -1 && d > c.hitDepth)
+        run.act(open < lane ? "left" : "right");
+      else if (obstacle === "arch" || obstacle === "banner") {
+        if (!run.slide && !run.drop) run.act("slide");
+      } else if (
+        obstacle !== "pillar" &&
+        run.air < 0 &&
+        d <= run.velocity * c.rise
+      )
+        run.act("jump");
+      if (d <= c.hitDepth) row.bypassed |= 1 << lane;
+      return;
+    }
     const sweep =
       (name === "Moses" && d <= Math.min(48, 2 + this.elapsed * 100)) ||
       (name === "Daniel" && d < 18) ||
-      (name === "Gideon" && d < 4);
+      (name === "Gideon" && d < 4) ||
+      (name === "Nehemiah" && d <= 1.45);
+    if (run.faith > 0 && d <= c.hitDepth) return;
     const contact =
       name === "Samson" ||
       name === "Paul" ||

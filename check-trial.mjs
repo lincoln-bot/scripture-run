@@ -60,7 +60,7 @@ try {
   const start = await page.evaluate(() => {
     const r = testGame.run;
     r.shield = 100;
-    r.advance((Math.sqrt(11.5 ** 2 + 0.46 * (r.trial.next - 1)) - 11.5) / 0.23);
+    r.advance((Math.sqrt(11.5 ** 2 + 0.68 * (r.trial.next - 1)) - 11.5) / 0.34);
     r.shield = r.faith = 0;
     return probe.gl.info?.programs?.length;
   });

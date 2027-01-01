@@ -52,6 +52,12 @@ try {
     runners
       .filter(
         (r) =>
+          !process.argv.includes("--prestige") ||
+          r.cost === 45000 ||
+          ["Joseph", "Ruth", "Nehemiah"].includes(r.name),
+      )
+      .filter(
+        (r) =>
           !process.argv.includes("--quests") ||
           ["Joshua", "Deborah", "Peter", "Gideon"].includes(r.name),
       )

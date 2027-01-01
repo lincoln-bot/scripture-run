@@ -5,9 +5,10 @@ export const INCOMING_TRIAL = "INCOMING_TRIAL";
 const messages = ["⚠ TEMPTATION COMING! JUMP!", "⚠ TRIAL AHEAD! JUMP!"];
 // Leave enough room for a full warning, an accelerated hero and a landing.
 // Schedule in course metres, but simulate the moving hazard in local space.
+export const stagger = 0.52;
 const reserveAhead = Math.max(
   c.trialSpeed * c.trialWarning,
-  c.speedLimit * (c.trialWarning + c.rise + c.fall + 0.25),
+  c.speedLimit * (c.trialWarning + stagger + c.rise + c.fall + 0.25),
 );
 const surgeClear = c.speedLimit * c.surgeSeconds + 24;
 
@@ -15,6 +16,20 @@ export class IncomingTrial {
   readonly kind = INCOMING_TRIAL;
   next = c.trialFirst + Math.random() * 40;
   active = false;
+  double = false;
+  private alternate = false;
+  // The first front closes two lanes until the low second front passes.
+  get gateZ() {
+    return Math.min(0, this.z + stagger * c.trialSpeed);
+  }
+  get hint() {
+    if (!this.double || this.remaining <= stagger) return this.label;
+    return this.lane === 0
+      ? "⚠ CENTER · THEN JUMP!"
+      : this.lane < 0
+        ? "← LEFT · THEN JUMP!"
+        : "RIGHT → THEN JUMP!";
+  }
   remaining = 0;
   lane = 0;
   label = "";
@@ -66,12 +81,25 @@ export class IncomingTrial {
       this.active = true;
       this.jumped = false;
       this.remaining = c.trialWarning;
+      this.double = r.distance > 800 && (this.alternate = !this.alternate);
       this.lane = r.lane;
+      if (this.double) {
+        this.remaining += stagger;
+        this.lane = r.lane === 0 ? (Math.random() < 0.5 ? -1 : 1) : 0;
+      }
       this.label = messages[Math.floor(Math.random() * messages.length)];
       return;
     }
     this.remaining -= dt;
-    if (this.z < -c.hitDepth) return;
+    const outside =
+      this.double && Math.abs(r.x - this.lane * c.lane) > c.lane * 0.5;
+    if (r.events.active === "Joseph") {
+      if (outside && this.remaining > 0.35)
+        r.act(r.lane < this.lane ? "right" : "left");
+      else if (this.remaining <= c.rise && r.air < 0) r.act("jump");
+    }
+    const gateHit = outside && this.gateZ >= -c.hitDepth;
+    if (!gateHit && this.z < -c.hitDepth) return;
     if (this.z > c.hitDepth) {
       this.active = false;
       if (this.jumped) {
@@ -81,16 +109,23 @@ export class IncomingTrial {
       }
       return;
     }
-    if (Math.abs(r.x - this.lane * c.lane) > c.hitWidth) return;
-    if (r.air >= 0 && r.launch < 0 && r.y >= c.clearance) {
+    if (!this.double && Math.abs(r.x - this.lane * c.lane) > c.hitWidth) return;
+    if (!gateHit && r.air >= 0 && r.launch < 0 && r.y >= c.clearance) {
       this.jumped = true;
       return;
     }
     this.active = false;
+    if (r.faith > 0) {
+      r.smash();
+      return;
+    }
     const power = r.events.active;
     if (
       r.shield > 0 ||
       r.events.lift >= c.clearance ||
+      power === "Joseph" ||
+      power === "Nehemiah" ||
+      power === "Solomon" ||
       power === "Samson" ||
       power === "Gideon" ||
       power === "Moses" ||
@@ -102,11 +137,7 @@ export class IncomingTrial {
       r.coins += 25;
       return;
     }
-    if (r.faith > 0) {
-      r.faith = 0;
-      r.shatters++;
-      return;
-    }
+
     r.hit = INCOMING_TRIAL;
   }
 }

@@ -20,7 +20,7 @@ await p.addInitScript(() => {
   if (!localStorage.getItem("covenant.totals")) {
     localStorage.setItem(
       "covenant.totals",
-      JSON.stringify({ coins: 3000, high: 175 }),
+      JSON.stringify({ coins: 9500, high: 175 }),
     );
     localStorage.setItem("covenant.low", "1");
   }
@@ -65,9 +65,9 @@ try {
   );
 
   for (const [name, cost] of [
-    ["Samson", 500],
-    ["Daniel", 1000],
-    ["Jonah", 1500],
+    ["Samson", 1500],
+    ["Daniel", 3000],
+    ["Jonah", 5000],
   ]) {
     await tap("Choose runner");
     await tap("Next runner");
@@ -86,7 +86,9 @@ try {
     );
     await shot(name + "-chase");
     console.log("sounds", await p.evaluate(() => window.sounds));
-    assert.ok(await p.evaluate(() => window.sounds.some((s) => s.includes("mp3"))));
+    assert.ok(
+      await p.evaluate(() => window.sounds.some((s) => s.includes("mp3"))),
+    );
     if (name === "Samson") {
       await p.waitForSelector("main[data-phase=quiz]", { timeout: 60000 });
       console.log(

@@ -18,10 +18,20 @@ try {
   });
   await p.addInitScript(() => {
     if (!localStorage.getItem("covenant.totals"))
-      localStorage.setItem("covenant.totals", JSON.stringify({ coins: 18000 }));
+      localStorage.setItem(
+        "covenant.totals",
+        JSON.stringify({ coins: 142500 }),
+      );
     localStorage.setItem(
       "scripture.quests",
-      JSON.stringify({ answers: 15, sea: 1000, torches: 3 }),
+      JSON.stringify({
+        answers: 40,
+        sea: 2500,
+        torches: 10,
+        missions: 25,
+        bestStreak: 10,
+        longest: 2000,
+      }),
     );
     localStorage.setItem("covenant.mute", "1");
   });
@@ -47,7 +57,7 @@ try {
   const stats = await p.evaluate(() =>
     JSON.parse(localStorage.getItem("covenant.totals")),
   );
-  assert.equal(stats.runner, "Gideon");
+  assert.equal(stats.runner, "Nehemiah");
   assert.equal(stats.unlocked.length, runners.length);
   assert.deepEqual(errors, []);
 } finally {
